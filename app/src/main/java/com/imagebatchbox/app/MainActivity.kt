@@ -53,6 +53,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -76,6 +77,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.imagebatchbox.app.processing.ImageCrop
+import com.imagebatchbox.app.processing.ImageTransform
 import com.imagebatchbox.app.processing.OutputFormat
 import com.imagebatchbox.app.processing.ProcessOptions
 import com.imagebatchbox.app.processing.RedactionRect
@@ -83,6 +86,7 @@ import com.imagebatchbox.app.ui.ImageBatchViewModel
 import com.imagebatchbox.app.ui.ImageEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import androidx.exifinterface.media.ExifInterface
@@ -316,8 +320,13 @@ private fun ImageBatchBoxScreen(viewModel: ImageBatchViewModel, onShareOutputs: 
         RedactionEditorDialog(
             item = item,
             initial = viewModel.redactionsFor(item.uri),
+            initialTransform = viewModel.transformFor(item.uri),
             onDismiss = { editing = null },
-            onSave = { rects -> viewModel.setRedactions(item.uri, rects); editing = null }
+            onSave = { rects, transform ->
+                viewModel.setRedactions(item.uri, rects)
+                viewModel.setTransform(item.uri, transform)
+                editing = null
+            }
         )
     }
 }
@@ -333,9 +342,14 @@ private fun ImageRow(item: ImageEntry, redactionCount: Int, onToggle: () -> Unit
             Text(item.name, fontWeight = FontWeight.Medium, fontSize = 13.sp, maxLines = 1)
             Text("${item.width} × ${item.height} · ${formatBytes(item.sizeBytes)} · ${item.status}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (redactionCount > 0) Text("手动打码区域：$redactionCount", fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
+            if (item.transform.hasChanges()) Text(
+                "已设置旋转/翻转/裁剪",
+                fontSize = 10.sp,
+                color = MaterialTheme.colorScheme.primary
+            )
             if (!item.error.isNullOrBlank() && item.status == "FAILED") Text(item.error, fontSize = 10.sp, color = MaterialTheme.colorScheme.error, maxLines = 2)
         }
-        TextButton(onClick = onEditRedaction) { Text("区域打码", fontSize = 11.sp) }
+        TextButton(onClick = onEditRedaction) { Text("编辑", fontSize = 11.sp) }
     }
 }
 
@@ -343,22 +357,32 @@ private fun ImageRow(item: ImageEntry, redactionCount: Int, onToggle: () -> Unit
 private fun RedactionEditorDialog(
     item: ImageEntry,
     initial: List<RedactionRect>,
+    initialTransform: ImageTransform,
     onDismiss: () -> Unit,
-    onSave: (List<RedactionRect>) -> Unit
+    onSave: (List<RedactionRect>, ImageTransform) -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var preview by remember(item.uri) { mutableStateOf<ImageBitmap?>(null) }
+    var basePreview by remember(item.uri) { mutableStateOf<Bitmap?>(null) }
+    var previewBitmap by remember(item.uri) { mutableStateOf<Bitmap?>(null) }
     var rects by remember(item.uri) { mutableStateOf(initial) }
+    var rotationDegrees by remember(item.uri) { mutableStateOf(initialTransform.rotationDegrees) }
+    var flipHorizontal by remember(item.uri) { mutableStateOf(initialTransform.flipHorizontal) }
+    var flipVertical by remember(item.uri) { mutableStateOf(initialTransform.flipVertical) }
+    var crop by remember(item.uri) { mutableStateOf(initialTransform.crop) }
+    var mode by remember(item.uri) { mutableStateOf("REDACT") }
     var dragStart by remember { mutableStateOf<Offset?>(null) }
     var dragEnd by remember { mutableStateOf<Offset?>(null) }
 
     LaunchedEffect(item.uri) {
-        preview = withContext(Dispatchers.IO) {
+        basePreview = withContext(Dispatchers.IO) {
             try {
                 val resolver = context.contentResolver
                 val orientation = try {
                     resolver.openInputStream(item.uri)?.use { input ->
-                        ExifInterface(input).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+                        ExifInterface(input).getAttributeInt(
+                            ExifInterface.TAG_ORIENTATION,
+                            ExifInterface.ORIENTATION_NORMAL
+                        )
                     } ?: ExifInterface.ORIENTATION_NORMAL
                 } catch (_: Exception) { ExifInterface.ORIENTATION_NORMAL }
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -366,7 +390,11 @@ private fun RedactionEditorDialog(
                 if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
                 var sample = 1
                 while (max(bounds.outWidth / sample, bounds.outHeight / sample) > 1200 && sample < (1 shl 20)) sample *= 2
-                val opts = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888 }
+                val opts = BitmapFactory.Options().apply {
+                    inSampleSize = sample
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                    inMutable = true
+                }
                 val decoded = resolver.openInputStream(item.uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
                     ?: return@withContext null
                 val matrix = Matrix()
@@ -379,26 +407,100 @@ private fun RedactionEditorDialog(
                     ExifInterface.ORIENTATION_TRANSVERSE -> { matrix.setRotate(270f); matrix.postScale(-1f, 1f) }
                     ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(270f)
                 }
-                val oriented = if (orientation == ExifInterface.ORIENTATION_NORMAL || orientation == ExifInterface.ORIENTATION_UNDEFINED) decoded
-                    else android.graphics.Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
+                val oriented = if (
+                    orientation == ExifInterface.ORIENTATION_NORMAL ||
+                    orientation == ExifInterface.ORIENTATION_UNDEFINED
+                ) decoded else Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
                 if (oriented !== decoded) decoded.recycle()
-                oriented.asImageBitmap()
+                oriented
             } catch (_: Exception) { null }
         }
     }
 
+    LaunchedEffect(basePreview, rotationDegrees, flipHorizontal, flipVertical) {
+        val base = basePreview ?: return@LaunchedEffect
+        val transformed = withContext(Dispatchers.Default) {
+            if (rotationDegrees == 0 && !flipHorizontal && !flipVertical) {
+                base
+            } else {
+                val matrix = Matrix().apply {
+                    setRotate(rotationDegrees.toFloat())
+                    postScale(
+                        if (flipHorizontal) -1f else 1f,
+                        if (flipVertical) -1f else 1f
+                    )
+                }
+                Bitmap.createBitmap(base, 0, 0, base.width, base.height, matrix, true)
+            }
+        }
+        val previous = previewBitmap
+        previewBitmap = transformed
+        if (previous != null && previous !== base && previous !== transformed && !previous.isRecycled) {
+            previous.recycle()
+        }
+    }
+
+    DisposableEffect(item.uri) {
+        onDispose {
+            val base = basePreview
+            val current = previewBitmap
+            if (current != null && current !== base && !current.isRecycled) current.recycle()
+            if (base != null && !base.isRecycled) base.recycle()
+        }
+    }
+
+    val previewImage = remember(previewBitmap) { previewBitmap?.asImageBitmap() }
+
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(18.dp), tonalElevation = 5.dp, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("手动隐私打码", fontWeight = FontWeight.Bold)
-                Text("拖动框选敏感区域。输出时将写入不透明黑色像素，不保留可编辑遮罩。", fontSize = 12.sp)
-                if (preview != null) {
-                    val image = preview!!
+                Text("图片编辑与隐私打码", fontWeight = FontWeight.Bold)
+                Text(
+                    "旋转、翻转和裁剪仅作用于导出副本。打码区域会写入不透明黑色像素。",
+                    fontSize = 12.sp
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(onClick = { rotationDegrees = (rotationDegrees + 90) % 360 }) {
+                        Text("旋转 90°", fontSize = 11.sp)
+                    }
+                    OutlinedButton(onClick = { flipHorizontal = !flipHorizontal }) {
+                        Text("水平翻转", fontSize = 11.sp)
+                    }
+                    OutlinedButton(onClick = { flipVertical = !flipVertical }) {
+                        Text("垂直翻转", fontSize = 11.sp)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = mode == "REDACT",
+                        onClick = { mode = "REDACT" },
+                        label = { Text("隐私打码") }
+                    )
+                    FilterChip(
+                        selected = mode == "CROP",
+                        onClick = { mode = "CROP" },
+                        label = { Text("裁剪") }
+                    )
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = {
+                        rotationDegrees = 0
+                        flipHorizontal = false
+                        flipVertical = false
+                        crop = null
+                    }) { Text("重置几何编辑") }
+                }
+                Text(
+                    if (mode == "CROP") "在图片上拖动，框选要保留的区域（宽、高至少为图片的 5%）。"
+                    else "在图片上拖动，框选需要永久遮盖的敏感区域。",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (previewImage != null) {
+                    val image = previewImage
                     Canvas(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 380.dp)
-                            .height(320.dp)
+                        modifier = Modifier.fillMaxWidth().height(320.dp)
                             .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp))
-                            .pointerInput(image, rects) {
+                            .pointerInput(image, mode, rects, crop) {
                                 detectDragGestures(
                                     onDragStart = { dragStart = it; dragEnd = it },
                                     onDrag = { change, _ -> dragEnd = change.position; change.consume() },
@@ -406,39 +508,103 @@ private fun RedactionEditorDialog(
                                         val start = dragStart
                                         val end = dragEnd
                                         if (start != null && end != null) {
-                                            val normalized = dragToNormalized(start, end, image.width.toFloat(), image.height.toFloat(), size.width.toFloat(), size.height.toFloat())
-                                            if (normalized.right - normalized.left > 0.01f && normalized.bottom - normalized.top > 0.01f) rects = rects + normalized
+                                            val selected = dragToNormalized(
+                                                start, end, image.width.toFloat(), image.height.toFloat(),
+                                                size.width.toFloat(), size.height.toFloat()
+                                            )
+                                            if (mode == "CROP") {
+                                                val candidate = ImageCrop(
+                                                    selected.left, selected.top, selected.right, selected.bottom
+                                                )
+                                                if (candidate.isUsable()) crop = candidate.normalized()
+                                            } else if (
+                                                selected.right - selected.left > 0.01f &&
+                                                selected.bottom - selected.top > 0.01f
+                                            ) {
+                                                rects = rects + selected
+                                            }
                                         }
-                                        dragStart = null; dragEnd = null
+                                        dragStart = null
+                                        dragEnd = null
                                     }
                                 )
                             }
                     ) {
                         val fit = fitRect(image.width.toFloat(), image.height.toFloat(), size.width, size.height)
-                        drawImage(image, dstOffset = IntOffset(fit.left.roundToInt(), fit.top.roundToInt()), dstSize = IntSize(fit.width.roundToInt(), fit.height.roundToInt()))
+                        drawImage(
+                            image,
+                            dstOffset = IntOffset(fit.left.roundToInt(), fit.top.roundToInt()),
+                            dstSize = IntSize(fit.width.roundToInt(), fit.height.roundToInt())
+                        )
                         rects.forEach { r ->
-                            drawRect(Color.Black, Offset(fit.left + r.left * fit.width, fit.top + r.top * fit.height), androidx.compose.ui.geometry.Size(r.right.minus(r.left) * fit.width, r.bottom.minus(r.top) * fit.height))
+                            drawRect(
+                                Color.Black,
+                                Offset(fit.left + r.left * fit.width, fit.top + r.top * fit.height),
+                                androidx.compose.ui.geometry.Size(
+                                    (r.right - r.left) * fit.width,
+                                    (r.bottom - r.top) * fit.height
+                                )
+                            )
+                        }
+                        crop?.let { r ->
+                            drawRect(
+                                Color.Green,
+                                Offset(fit.left + r.left * fit.width, fit.top + r.top * fit.height),
+                                androidx.compose.ui.geometry.Size(
+                                    (r.right - r.left) * fit.width,
+                                    (r.bottom - r.top) * fit.height
+                                ),
+                                style = Stroke(width = 4f)
+                            )
                         }
                         if (dragStart != null && dragEnd != null) {
                             drawRect(
-                                Color.Red,
+                                if (mode == "CROP") Color.Green else Color.Red,
                                 Offset(min(dragStart!!.x, dragEnd!!.x), min(dragStart!!.y, dragEnd!!.y)),
-                                androidx.compose.ui.geometry.Size(kotlin.math.abs(dragEnd!!.x - dragStart!!.x), kotlin.math.abs(dragEnd!!.y - dragStart!!.y)),
+                                androidx.compose.ui.geometry.Size(
+                                    kotlin.math.abs(dragEnd!!.x - dragStart!!.x),
+                                    kotlin.math.abs(dragEnd!!.y - dragStart!!.y)
+                                ),
                                 style = Stroke(width = 3f)
                             )
                         }
                     }
                 } else {
-                    Text("无法生成预览；仍可取消。", color = MaterialTheme.colorScheme.error)
+                    Text("正在生成预览，或当前图片无法解码…", color = MaterialTheme.colorScheme.error)
                 }
-                Text("已框选 ${rects.size} 个区域", fontSize = 12.sp)
+                Text(
+                    "打码区域：${rects.size} · 裁剪：${if (crop == null) "未设置" else "已设置"} · 旋转：${rotationDegrees}°",
+                    fontSize = 12.sp
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { rects = rects.dropLast(1) }, enabled = rects.isNotEmpty(), modifier = Modifier.weight(1f)) { Text("撤销") }
-                    OutlinedButton(onClick = { rects = emptyList() }, enabled = rects.isNotEmpty(), modifier = Modifier.weight(1f)) { Text("清空") }
+                    OutlinedButton(
+                        onClick = { rects = rects.dropLast(1) },
+                        enabled = rects.isNotEmpty(),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("撤销打码") }
+                    OutlinedButton(
+                        onClick = { rects = emptyList() },
+                        enabled = rects.isNotEmpty(),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("清空打码") }
+                    OutlinedButton(
+                        onClick = { crop = null },
+                        enabled = crop != null,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("清除裁剪") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("取消") }
-                    Button(onClick = { onSave(rects) }, modifier = Modifier.weight(1f)) { Text("保存区域") }
+                    Button(
+                        onClick = {
+                            onSave(
+                                rects,
+                                ImageTransform(rotationDegrees, flipHorizontal, flipVertical, crop).normalized()
+                            )
+                        },
+                        modifier = Modifier.weight(1f),
+                        enabled = previewImage != null
+                    ) { Text("保存编辑") }
                 }
             }
         }
