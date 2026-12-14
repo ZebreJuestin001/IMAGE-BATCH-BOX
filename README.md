@@ -89,20 +89,19 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ## 6. Phase 1.2 构建与验证
 
-- 应用版本：`1.0.2-phase1.2`，`minSdk 29`，`targetSdk 35`，`compileSdk 35`。
-- 修复主界面 `Locale` 缺失导入，并显式声明 `androidx.activity:activity-ktx`。
-- 新增 `.github/workflows/android-build.yml`：在 GitHub-hosted runner 安装 JDK 17、Android SDK 35、Gradle 8.9，运行核心测试、静态检查并构建 Debug APK；成功后上传 APK artifact。
-- 新增 `scripts/check_project.sh`：检查 Manifest、敏感权限、关键文件、SDK/AGP/Gradle版本及必要导入。
-- 新增 `scripts/build_android.sh`：本地环境检查通过后执行 Android APK 构建。
-- 当前执行容器缺少 Gradle、Android SDK 和 Gradle Wrapper JAR，且无法访问 Gradle 下载站点。因此本地未执行 Android Gradle 编译，也未生成 APK。GitHub Actions workflow 已配置但尚未执行；必须在 GitHub 仓库中运行成功后才能确认 APK 构建。
-- 详细边界见 `docs/PHASE1_2_BUILD_QA.md`。
+- 应用版本：`1.0.2-phase1.2`，`versionCode 3`，`minSdk 29`，`targetSdk 35`，`compileSdk 35`。
+- 修复主界面 `Locale` 缺失导入，并修正 Jetpack Compose `verticalScroll` 导入包；显式声明 `androidx.activity:activity-ktx`。
+- GitHub Actions 构建已成功：[Run 49263438715](https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49263438715)。JDK 17、Android SDK 35、Gradle 8.9、核心测试、隐私静态检查、`:app:assembleDebug`、APK 校验及 artifact 上传全部通过。
+- Debug APK 已生成，SHA-256：`2759197ca151bf50e4cbe9440e296970ccfcb4da21f216e1ac4f94bc7cf6af8e`。从上述 Actions run 下载 `image-batch-box-debug-apk` artifact，保留期为 30 天（自 2026-12-14 起）。
+- 尚未执行模拟器或实体 Android 设备验收；SAF 导入、外部分享接收、MediaStore 输出、大图内存和进程死亡恢复仍需设备测试。
+- 详细构建记录和边界见 `docs/PHASE1_2_BUILD_QA.md`。
 
-## 7. Phase 1.1 核心测试基线
+## 7. Phase 1.2 测试结果
 
-- Java 核心模块：使用本机 `javac --release 11` 编译并运行 8 项自检，8/8 通过。
-- 新增纯 Java 测试覆盖：中断任务状态恢复、恢复时跳过成功项、堆内存预算边界。
-- Android Kotlin/Compose、Room、AtomicFile、MediaStore、ExifInterface：仍需 Android SDK 环境编译及设备验证。
-- APK：尚未生成；不能将 Java 核心测试等同于 APK 构建或 Android 真机验收。
+- Java 核心模块：`javac --release 11` 编译并运行 8 项自检，8/8 通过；GitHub Actions 重复运行通过。
+- 项目与隐私静态检查：本地和 GitHub Actions 均通过；Manifest 不声明 `INTERNET` 或 `MANAGE_EXTERNAL_STORAGE`。
+- Android Kotlin/Compose、Room、AtomicFile、MediaStore、ExifInterface：Android Debug APK 云端编译成功。
+- APK：已生成并校验 SHA-256；尚未在模拟器或实体设备安装运行。Java 核心测试和 APK 编译成功不等于设备端功能验收。
 
 ## 8. Build locally
 

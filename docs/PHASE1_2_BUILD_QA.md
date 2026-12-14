@@ -1,47 +1,62 @@
-# IMAGE BATCH BOX V1.0 — Phase 1.2 Build & QA Report
+# IMAGE BATCH BOX V1.0.2 — Phase 1.2 Build & QA Report
 
 Date: 2026-12-14
 
 ## Scope
 
-- Review the Phase 1.1 Android source and build configuration.
-- Fix source issues found during static review.
+- Review and repair the Phase 1.1 Android source and build configuration.
 - Add a reproducible GitHub Actions Android build workflow.
-- Add local project/privacy static checks and a deterministic build helper.
-- Re-run the dependency-free core test suite.
+- Execute core tests, privacy/static checks, and a real hosted Android Debug APK build.
+- Download and verify the resulting APK artifact.
 
-## Source correction
+## Source corrections
 
 - Added the missing `java.util.Locale` import used by the UI byte formatter in `MainActivity.kt`.
+- Corrected the Compose `verticalScroll` import to `androidx.compose.foundation.verticalScroll` after the first real Kotlin compilation identified the wrong package.
+- Explicitly declared `androidx.activity:activity-ktx:1.9.3`.
+- Updated Android metadata to `versionCode 3`, `versionName 1.0.2-phase1.2`.
 
-## Build automation added
+## Successful GitHub Actions build
 
-- `.github/workflows/android-build.yml` provisions JDK 17, Android SDK Platform 35 / Build Tools 35.0.0, and Gradle 8.9 on GitHub-hosted Ubuntu.
-- The workflow runs core tests and static project checks, assembles `:app:assembleDebug`, and uploads the debug APK as a workflow artifact.
-- `scripts/check_project.sh` validates manifest XML, key project files, SDK/plugin/Gradle version alignment, and absence of `INTERNET` and `MANAGE_EXTERNAL_STORAGE` permissions.
-- `scripts/build_android.sh` checks JDK, SDK Platform 35 and Gradle 8.9 before attempting a local APK build.
+- Repository: `ZebreJuestin001/IMAGE-BATCH-BOX`
+- Workflow run: [49263438715](https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49263438715)
+- Commit: `5f53bbbad289fb90857a2c78d8c4f5d92202b244`
+- Runner: GitHub-hosted Ubuntu, JDK 17, Android SDK Platform 35 / Build Tools 35.0.0, Gradle 8.9.
+- Result: **SUCCESS**.
+- `:app:assembleDebug`: **SUCCESS**.
+- APK verification and SHA-256 generation: **SUCCESS**.
+- APK artifact upload: **SUCCESS**.
+- Build-report artifact upload: **SUCCESS**.
 
-## Local checks executed in this environment
+## Test results
 
 | Check | Result |
 |---|---|
-| Java core tests | PASS, 8/8 |
-| Project/static privacy checks | PASS |
+| Dependency-free Java core tests | PASS, 8/8 |
+| Project and privacy static checks | PASS |
 | AndroidManifest XML parse | PASS |
-| Kotlin source parser smoke check | No syntax/structural diagnostics observed; full compile not possible without Android/Compose dependencies |
-| Android Gradle Plugin build | NOT RUN |
-| APK assembly | NOT RUN |
-| Emulator/device installation | NOT RUN |
+| No `INTERNET` permission | PASS |
+| No `MANAGE_EXTERNAL_STORAGE` permission | PASS |
+| Android Gradle compilation | PASS |
+| Debug APK assembly | PASS |
+| APK file presence and checksum | PASS |
+| Emulator / physical-device installation | NOT RUN |
+| SAF import, external share receive, MediaStore export on device | NOT RUN |
+| Large-image memory and process-death recovery on device | NOT RUN |
 
-## Environment limitation
+## APK artifact
 
-The execution environment has Java 21 and Kotlin compiler 1.9, but no Gradle executable, no Android SDK Platform 35, no Android Gradle Plugin cache, and no Gradle wrapper JAR. DNS/network access to the Gradle distribution host failed during this run. Consequently, this run did not produce or validate an APK.
+- Workflow artifact ID: `16738323440` (`image-batch-box-debug-apk`)
+- APK file size: `24,945,698` bytes
+- SHA-256: `2759197ca151bf50e4cbe9440e296970ccfcb4da21f216e1ac4f94bc7cf6af8e`
+- Artifact retention: 30 days from 2026-12-14; download from the workflow run before expiry.
 
-The GitHub Actions workflow is included but has **not** been executed from this local environment. It becomes an actual Android build only after this project is pushed to a GitHub repository and the workflow is run successfully. Do not interpret workflow configuration as a completed build.
+## Environment / acceptance boundary
 
-## Remaining acceptance work
+The local execution container did not have the Android SDK or Gradle, so APK assembly was performed on the GitHub-hosted runner instead. The hosted compile and APK artifact were successful. No emulator or physical Android device was available in this workflow, so runtime/device acceptance remains open and is not claimed.
 
-- Obtain a successful GitHub Actions `:app:assembleDebug` run.
-- Install the resulting APK on Android 10+ devices.
-- Verify SAF import, incoming share intents, MediaStore output, EXIF removal, manual redaction, task restoration and large-image memory behavior on device.
-- Run an emulator or physical-device test for process death and resume semantics.
+## Next acceptance work
+
+- Install the APK on Android 10+ and validate SAF multi-select import and incoming `ACTION_SEND` / `ACTION_SEND_MULTIPLE`.
+- Validate MediaStore output, format handling, EXIF privacy checks, manual redaction, and sharing of processed copies.
+- Exercise low-memory large-image cases and application process death / resume behavior.
