@@ -1,0 +1,66 @@
+# Phase 1.1 Test Report
+
+Date: 2026-12-14
+
+## Executed
+
+Command:
+
+```bash
+./scripts/run_core_tests.sh
+```
+
+The script compiled the pure Java core module with `javac --release 11` and executed the dependency-free test runner.
+
+| Test | Result |
+|---|---|
+| Filename template variable expansion | PASS |
+| Unsafe filename character sanitization | PASS |
+| SHA-256 known vector (`abc`) | PASS |
+| Task state transition guard | PASS |
+| Different input content produces different hashes | PASS |
+| Interrupted task recovery policy | PASS |
+| Resume skips succeeded items | PASS |
+| Bitmap memory budget bounds | PASS |
+
+**Result: 8/8 passed.**
+
+## Phase 1.1 implementation added
+
+- Atomic local session snapshot for queue, selected state, options, redaction rectangles, per-image state, and EXIF-checked output URIs.
+- Recovery flow: stale `PROCESSING` items become retryable `FAILED`; explicit resume skips `SUCCEEDED` items.
+- Temporary share URIs without persistable grants are staged into app-private storage.
+- Memory-budgeted image decode and sampled redaction preview.
+- Redaction applies in-place where the working bitmap is mutable.
+
+## Not executed
+
+- Android Gradle build / APK assembly.
+- Kotlin compilation against Android and Compose dependencies.
+- Room schema/runtime verification.
+- AtomicFile restart test on Android.
+- SAF persisted URI grant and temporary share URI behavior on device.
+- MediaStore write/read round-trip.
+- EXIF metadata removal on real JPEG/PNG/WebP samples.
+- Manual redaction visual test on a device.
+- Large-image memory profiling and Android low-memory stress test.
+- Android share-intent compatibility across third-party apps.
+
+## Environment limitation
+
+The current execution container has Java 21 but no Android SDK, no Gradle installation, no Android platform `android.jar`, and no cached Android Gradle dependencies. Therefore APK assembly and Android-side tests were not possible in this run. No APK is included, and no Android build success is claimed.
+
+
+## Phase 1.2 follow-up checks (2026-12-14)
+
+| Check | Result |
+|---|---|
+| Dependency-free Java core tests | PASS, 8/8 |
+| `scripts/check_project.sh` | PASS |
+| AndroidManifest XML parse | PASS |
+| Privacy permission static check | PASS; no INTERNET or MANAGE_EXTERNAL_STORAGE declared |
+| Kotlin parser smoke check | No syntax/structural diagnostics; dependency resolution failed as expected without Android/Compose classpath |
+| Android Gradle build / APK | NOT RUN; no Gradle executable, Android SDK or wrapper JAR in the execution environment |
+| Device/emulator tests | NOT RUN |
+
+The missing `java.util.Locale` import in `MainActivity.kt` was fixed. The app version was advanced to `1.0.2-phase1.2`, target SDK set to 35, and `androidx.activity:activity-ktx` declared explicitly. A GitHub Actions build workflow was added but not executed in this run. See `PHASE1_2_BUILD_QA.md`.

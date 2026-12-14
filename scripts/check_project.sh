@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+python3 - <<'PY'
+from pathlib import Path
+import re
+import xml.etree.ElementTree as ET
+root = Path('.')
+manifest = root / 'app/src/main/AndroidManifest.xml'
+ET.parse(manifest)
+xml = manifest.read_text()
+for forbidden in ('android.permission.INTERNET', 'android.permission.MANAGE_EXTERNAL_STORAGE'):
+    if forbidden in xml:
+        raise SystemExit(f'FAIL: unexpected permission in manifest: {forbidden}')
+required = [
+    'app/src/main/java/com/imagebatchbox/app/MainActivity.kt',
+    'app/src/main/java/com/imagebatchbox/app/processing/ImageProcessor.kt',
+    'app/src/main/java/com/imagebatchbox/app/ui/ImageBatchViewModel.kt',
+    'app/src/main/java/com/imagebatchbox/app/data/BatchSessionStore.kt',
+    'core/src/main/java/com/imagebatchbox/core/Hashing.java',
+    '.github/workflows/android-build.yml',
+]
+missing = [name for name in required if not (root / name).is_file()]
+if missing:
+    raise SystemExit('FAIL: missing required project files: ' + ', '.join(missing))
+app_gradle = (root / 'app/build.gradle.kts').read_text()
+root_gradle = (root / 'build.gradle.kts').read_text()
+wrapper_props = (root / 'gradle/wrapper/gradle-wrapper.properties').read_text()
+checks = {
+    'compileSdk 35': bool(re.search(r'compileSdk\s*=\s*35', app_gradle)),
+    'minSdk 29 or newer': bool(re.search(r'minSdk\s*=\s*(2[9]|[3-9][0-9])', app_gradle)),
+    'targetSdk 35': bool(re.search(r'targetSdk\s*=\s*35', app_gradle)),
+    'activity-ktx declared explicitly': 'androidx.activity:activity-ktx:1.9.3' in app_gradle,
+    'Android Gradle Plugin 8.7.3': '8.7.3' in root_gradle,
+    'Gradle wrapper distribution 8.9': 'gradle-8.9-' in wrapper_props,
+    'Locale import is present': 'import java.util.Locale' in (root / 'app/src/main/java/com/imagebatchbox/app/MainActivity.kt').read_text(),
+}
+failed = [name for name, ok in checks.items() if not ok]
+for name, ok in checks.items():
+    print(('PASS' if ok else 'FAIL') + ': ' + name)
+print('PASS: AndroidManifest.xml is well-formed')
+print('PASS: no INTERNET or MANAGE_EXTERNAL_STORAGE permission declared')
+print(f'PASS: {len(required)} required source/config files present' if not missing else 'FAIL: required files missing')
+if failed:
+    raise SystemExit('Static project checks failed: ' + ', '.join(failed))
+PY
