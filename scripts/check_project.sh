@@ -19,6 +19,8 @@ required = [
     'app/src/main/java/com/imagebatchbox/app/ui/ImageBatchViewModel.kt',
     'app/src/main/java/com/imagebatchbox/app/data/BatchSessionStore.kt',
     'core/src/main/java/com/imagebatchbox/core/Hashing.java',
+    'core/src/main/java/com/imagebatchbox/core/TransformPolicy.java',
+    'app/src/main/java/com/imagebatchbox/app/processing/ImageTransform.kt',
     '.github/workflows/android-build.yml',
 ]
 missing = [name for name in required if not (root / name).is_file()]
@@ -35,6 +37,7 @@ checks = {
     'Android Gradle Plugin 8.7.3': '8.7.3' in root_gradle,
     'Gradle wrapper distribution 8.9': 'gradle-8.9-' in wrapper_props,
     'Locale import is present': 'import java.util.Locale' in (root / 'app/src/main/java/com/imagebatchbox/app/MainActivity.kt').read_text(),
+    'image transform UI is wired': 'ImageTransform' in (root / 'app/src/main/java/com/imagebatchbox/app/MainActivity.kt').read_text(),
 }
 failed = [name for name, ok in checks.items() if not ok]
 for name, ok in checks.items():

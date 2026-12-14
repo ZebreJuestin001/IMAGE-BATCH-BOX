@@ -2,6 +2,8 @@ package com.imagebatchbox.app.data
 
 import android.content.Context
 import android.util.AtomicFile
+import com.imagebatchbox.app.processing.ImageCrop
+import com.imagebatchbox.app.processing.ImageTransform
 import com.imagebatchbox.app.processing.OutputFormat
 import com.imagebatchbox.app.processing.ProcessOptions
 import com.imagebatchbox.app.processing.RedactionRect
@@ -22,7 +24,8 @@ data class StoredImage(
     val status: String = "QUEUED",
     val outputUri: String? = null,
     val error: String? = null,
-    val redactions: List<RedactionRect> = emptyList()
+    val redactions: List<RedactionRect> = emptyList(),
+    val transform: ImageTransform = ImageTransform()
 )
 
 data class StoredBatchSession(
@@ -62,6 +65,15 @@ class BatchSessionStore(context: Context) {
                 rects.put(JSONArray().put(r.left.toDouble()).put(r.top.toDouble()).put(r.right.toDouble()).put(r.bottom.toDouble()))
             }
             item.put("redactions", rects)
+            val crop = image.transform.crop?.let { c ->
+                JSONArray().put(c.left.toDouble()).put(c.top.toDouble())
+                    .put(c.right.toDouble()).put(c.bottom.toDouble())
+            } ?: JSONObject.NULL
+            item.put("transform", JSONObject()
+                .put("rotationDegrees", image.transform.rotationDegrees)
+                .put("flipHorizontal", image.transform.flipHorizontal)
+                .put("flipVertical", image.transform.flipVertical)
+                .put("crop", crop))
             items.put(item)
         }
         root.put("images", items)
@@ -110,7 +122,8 @@ class BatchSessionStore(context: Context) {
                         status = item.optString("status", "QUEUED"),
                         outputUri = item.optString("outputUri").takeIf { it.isNotBlank() && it != "null" },
                         error = item.optString("error").takeIf { it.isNotBlank() && it != "null" },
-                        redactions = rects
+                        redactions = rects,
+                        transform = transformFromJson(item.optJSONObject("transform"))
                     )
                 }
                 val outputs = mutableListOf<String>()
@@ -133,6 +146,25 @@ class BatchSessionStore(context: Context) {
     @Synchronized
     fun clear() {
         atomicFile.delete()
+    }
+
+    private fun transformFromJson(json: JSONObject?): ImageTransform {
+        if (json == null) return ImageTransform()
+        val cropArray = json.optJSONArray("crop")
+        val crop = if (cropArray != null && cropArray.length() == 4) {
+            ImageCrop(
+                cropArray.optDouble(0).toFloat(),
+                cropArray.optDouble(1).toFloat(),
+                cropArray.optDouble(2).toFloat(),
+                cropArray.optDouble(3).toFloat()
+            ).normalized().takeIf { it.isUsable() }
+        } else null
+        return ImageTransform(
+            rotationDegrees = json.optInt("rotationDegrees", 0),
+            flipHorizontal = json.optBoolean("flipHorizontal", false),
+            flipVertical = json.optBoolean("flipVertical", false),
+            crop = crop
+        ).normalized()
     }
 
     private fun optionsToJson(options: ProcessOptions): JSONObject = JSONObject()

@@ -16,7 +16,11 @@ public final class CoreSelfTest {
         testInterruptedTaskRecoveryPolicy();
         testResumeSkipsSucceededItems();
         testBitmapBudgetBounds();
-        System.out.println("CORE_TESTS: " + passed + "/8 passed");
+        testRotationNormalization();
+        testCropNormalization();
+        testCropMinimumArea();
+        testCropRejectsNonFiniteValues();
+        System.out.println("CORE_TESTS: " + passed + "/12 passed");
     }
     private static void check(boolean condition, String name) {
         if (!condition) throw new AssertionError(name);
@@ -63,5 +67,26 @@ public final class CoreSelfTest {
         check(low >= 1024 && low <= 2304 && high == 2304
                 && BitmapBudget.effectiveMaxDimension(512L * 1024L * 1024L, 1600) <= 1600,
                 "bitmap memory budget bounds");
+    }
+    private static void testRotationNormalization() {
+        check(TransformPolicy.normalizeRotation(450) == 90
+                && TransformPolicy.normalizeRotation(-90) == 270
+                && TransformPolicy.normalizeRotation(360) == 0,
+                "quarter-turn rotation normalization");
+    }
+    private static void testCropNormalization() {
+        float[] rect = TransformPolicy.normalizeCrop(-0.2f, 0.7f, 0.8f, 0.1f);
+        check(rect[0] == 0f && rect[1] == 0.1f && rect[2] == 0.8f && rect[3] == 0.7f,
+                "crop bounds clamp and order");
+    }
+    private static void testCropMinimumArea() {
+        check(TransformPolicy.isUsableCrop(0.1f, 0.1f, 0.9f, 0.9f)
+                && !TransformPolicy.isUsableCrop(0.2f, 0.2f, 0.24f, 0.9f),
+                "crop minimum edge guard");
+    }
+    private static void testCropRejectsNonFiniteValues() {
+        check(!TransformPolicy.isUsableCrop(Float.NaN, 0f, 1f, 1f)
+                && !TransformPolicy.isUsableCrop(0f, 0f, Float.POSITIVE_INFINITY, 1f),
+                "crop rejects non-finite coordinates");
     }
 }

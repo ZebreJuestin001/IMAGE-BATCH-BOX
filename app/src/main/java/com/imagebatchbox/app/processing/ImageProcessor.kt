@@ -22,6 +22,7 @@ import java.io.IOException
 import java.time.LocalDate
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.ceil
 
 
 enum class OutputFormat(val extension: String, val mimeType: String) {
@@ -82,7 +83,8 @@ class ImageProcessor(private val context: Context) {
         uri: Uri,
         index: Int,
         options: ProcessOptions,
-        redactions: List<RedactionRect> = emptyList()
+        redactions: List<RedactionRect> = emptyList(),
+        transform: ImageTransform = ImageTransform()
     ): ProcessResult {
         val sourceName = displayName(uri)
         val sourceHash = sha256(uri)
@@ -98,15 +100,28 @@ class ImageProcessor(private val context: Context) {
             if (oriented !== decoded) decoded.recycle()
             working = oriented
 
-            val scaled = scaleToMax(oriented, effectiveDimension)
-            if (scaled !== oriented) oriented.recycle()
-            working = scaled
+            val safeTransform = transform.normalized()
+            if (transform.crop != null && safeTransform.crop == null) {
+                throw IOException("裁剪区域无效：请重新框选至少 5% 宽高的区域")
+            }
+            val transformed = applyUserTransform(oriented, safeTransform)
+            if (transformed !== oriented) oriented.recycle()
+            working = transformed
 
             if (redactions.isNotEmpty()) {
-                val redacted = applyRedactions(scaled, redactions)
-                if (redacted !== scaled) scaled.recycle()
+                val redacted = applyRedactions(transformed, redactions)
+                if (redacted !== transformed) transformed.recycle()
                 working = redacted
             }
+
+            val redactionApplied = working ?: throw IOException("Image processing produced no bitmap")
+            val cropped = applyCrop(redactionApplied, safeTransform.crop)
+            if (cropped !== redactionApplied) redactionApplied.recycle()
+            working = cropped
+
+            val scaled = scaleToMax(cropped, effectiveDimension)
+            if (scaled !== cropped) cropped.recycle()
+            working = scaled
 
             val currentBitmap = working ?: throw IOException("Image processing produced no bitmap")
             val encoded = encodeToTarget(
@@ -206,6 +221,31 @@ class ImageProcessor(private val context: Context) {
         val width = max(1, (source.width * ratio).toInt())
         val height = max(1, (source.height * ratio).toInt())
         return Bitmap.createScaledBitmap(source, width, height, true)
+    }
+
+    private fun applyUserTransform(source: Bitmap, transform: ImageTransform): Bitmap {
+        if (transform.rotationDegrees == 0 && !transform.flipHorizontal && !transform.flipVertical) return source
+        val matrix = Matrix().apply {
+            setRotate(transform.rotationDegrees.toFloat())
+            postScale(
+                if (transform.flipHorizontal) -1f else 1f,
+                if (transform.flipVertical) -1f else 1f
+            )
+        }
+        return Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
+    }
+
+    /** Crop is applied after redaction so saved redaction coordinates remain in editor space. */
+    private fun applyCrop(source: Bitmap, crop: ImageCrop?): Bitmap {
+        if (crop == null) return source
+        val rect = crop.normalized()
+        if (!rect.isUsable()) throw IOException("裁剪区域过小或无效")
+        val left = (rect.left * source.width).toInt().coerceIn(0, source.width - 1)
+        val top = (rect.top * source.height).toInt().coerceIn(0, source.height - 1)
+        val right = ceil(rect.right * source.width).toInt().coerceIn(left + 1, source.width)
+        val bottom = ceil(rect.bottom * source.height).toInt().coerceIn(top + 1, source.height)
+        if (left == 0 && top == 0 && right == source.width && bottom == source.height) return source
+        return Bitmap.createBitmap(source, left, top, right - left, bottom - top)
     }
 
     private fun applyRedactions(source: Bitmap, rects: List<RedactionRect>): Bitmap {

@@ -14,6 +14,7 @@ import com.imagebatchbox.app.data.StoredImage
 import com.imagebatchbox.app.data.TaskDatabase
 import com.imagebatchbox.app.data.TaskEntity
 import com.imagebatchbox.app.processing.ImageProcessor
+import com.imagebatchbox.app.processing.ImageTransform
 import com.imagebatchbox.app.processing.ProcessOptions
 import com.imagebatchbox.app.processing.RedactionRect
 import com.imagebatchbox.core.Hashing
@@ -43,7 +44,8 @@ data class ImageEntry(
     val status: String = "QUEUED",
     val outputUri: Uri? = null,
     val error: String? = null,
-    val redactions: List<RedactionRect> = emptyList()
+    val redactions: List<RedactionRect> = emptyList(),
+    val transform: ImageTransform = ImageTransform()
 )
 
 data class BatchUiState(
@@ -83,7 +85,8 @@ class ImageBatchViewModel(application: Application) : AndroidViewModel(applicati
                         status = BatchResumePolicy.normalizeAfterRestart(saved.status),
                         outputUri = saved.outputUri?.let(Uri::parse),
                         error = if (wasActive) "上次处理被中断；可点击恢复继续。" else saved.error,
-                        redactions = saved.redactions
+                        redactions = saved.redactions,
+                        transform = saved.transform
                     )
                 }
                 _state.value = BatchUiState(
@@ -213,6 +216,20 @@ class ImageBatchViewModel(application: Application) : AndroidViewModel(applicati
 
     fun redactionsFor(uri: Uri): List<RedactionRect> = _state.value.images.firstOrNull { it.uri == uri }?.redactions.orEmpty()
 
+    fun setTransform(uri: Uri, transform: ImageTransform) {
+        val safe = transform.normalized()
+        _state.value = _state.value.copy(images = _state.value.images.map {
+            if (it.uri == uri) it.copy(transform = safe) else it
+        }, statusMessage = "已保存图片旋转、翻转与裁剪设置。")
+        viewModelScope.launch {
+            runCatching { persistSnapshot(wasProcessing = _state.value.isProcessing) }
+                .onFailure { error -> _state.value = _state.value.copy(statusMessage = "编辑设置保存失败：${error.message ?: "存储错误"}") }
+        }
+    }
+
+    fun transformFor(uri: Uri): ImageTransform =
+        _state.value.images.firstOrNull { it.uri == uri }?.transform ?: ImageTransform()
+
     fun scanDuplicates() {
         val targets = _state.value.images
         if (targets.isEmpty() || _state.value.isScanning || _state.value.isProcessing) return
@@ -292,7 +309,7 @@ class ImageBatchViewModel(application: Application) : AndroidViewModel(applicati
                         dao.insert(task)
                         dao.setStatus(id, "PROCESSING")
                         val result = withContext(Dispatchers.IO) {
-                            processor.process(image.uri, index + 1, options, image.redactions)
+                            processor.process(image.uri, index + 1, options, image.redactions, image.transform)
                         }
                         dao.finish(id, "SUCCEEDED", result.sourceHash, result.outputUri.toString(), null, result.warning, System.currentTimeMillis())
                         success++
@@ -361,7 +378,8 @@ class ImageBatchViewModel(application: Application) : AndroidViewModel(applicati
                     uri = image.uri.toString(), name = image.name, sizeBytes = image.sizeBytes,
                     width = image.width, height = image.height, selected = image.selected,
                     status = image.status, outputUri = image.outputUri?.toString(), error = image.error,
-                    redactions = image.redactions
+                    redactions = image.redactions,
+                    transform = image.transform
                 )
             },
             options = savedOptions,
