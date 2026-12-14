@@ -460,13 +460,25 @@ private fun RedactionEditorDialog(
                     fontSize = 12.sp
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(onClick = { rotationDegrees = (rotationDegrees + 90) % 360 }) {
+                    OutlinedButton(onClick = {
+                        rotationDegrees = (rotationDegrees + 90) % 360
+                        rects = rects.map(::rotateRectClockwise)
+                        crop = rotateCropClockwise(crop)
+                    }) {
                         Text("旋转 90°", fontSize = 11.sp)
                     }
-                    OutlinedButton(onClick = { flipHorizontal = !flipHorizontal }) {
+                    OutlinedButton(onClick = {
+                        flipHorizontal = !flipHorizontal
+                        rects = rects.map(::flipRectHorizontally)
+                        crop = flipCropHorizontally(crop)
+                    }) {
                         Text("水平翻转", fontSize = 11.sp)
                     }
-                    OutlinedButton(onClick = { flipVertical = !flipVertical }) {
+                    OutlinedButton(onClick = {
+                        flipVertical = !flipVertical
+                        rects = rects.map(::flipRectVertically)
+                        crop = flipCropVertically(crop)
+                    }) {
                         Text("垂直翻转", fontSize = 11.sp)
                     }
                 }
@@ -487,7 +499,8 @@ private fun RedactionEditorDialog(
                         flipHorizontal = false
                         flipVertical = false
                         crop = null
-                    }) { Text("重置几何编辑") }
+                        rects = emptyList()
+                    }) { Text("全部重置") }
                 }
                 Text(
                     if (mode == "CROP") "在图片上拖动，框选要保留的区域（宽、高至少为图片的 5%）。"
@@ -609,6 +622,30 @@ private fun RedactionEditorDialog(
             }
         }
     }
+}
+
+private fun rotateRectClockwise(rect: RedactionRect): RedactionRect =
+    RedactionRect(1f - rect.bottom, rect.left, 1f - rect.top, rect.right).normalized()
+
+private fun flipRectHorizontally(rect: RedactionRect): RedactionRect =
+    RedactionRect(1f - rect.right, rect.top, 1f - rect.left, rect.bottom).normalized()
+
+private fun flipRectVertically(rect: RedactionRect): RedactionRect =
+    RedactionRect(rect.left, 1f - rect.bottom, rect.right, 1f - rect.top).normalized()
+
+private fun rotateCropClockwise(crop: ImageCrop?): ImageCrop? = crop?.let {
+    val rect = rotateRectClockwise(RedactionRect(it.left, it.top, it.right, it.bottom))
+    ImageCrop(rect.left, rect.top, rect.right, rect.bottom)
+}
+
+private fun flipCropHorizontally(crop: ImageCrop?): ImageCrop? = crop?.let {
+    val rect = flipRectHorizontally(RedactionRect(it.left, it.top, it.right, it.bottom))
+    ImageCrop(rect.left, rect.top, rect.right, rect.bottom)
+}
+
+private fun flipCropVertically(crop: ImageCrop?): ImageCrop? = crop?.let {
+    val rect = flipRectVertically(RedactionRect(it.left, it.top, it.right, it.bottom))
+    ImageCrop(rect.left, rect.top, rect.right, rect.bottom)
 }
 
 private fun fitRect(imageWidth: Float, imageHeight: Float, canvasWidth: Float, canvasHeight: Float): Rect {
