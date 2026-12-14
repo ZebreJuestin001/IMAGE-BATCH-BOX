@@ -1,4 +1,4 @@
-# IMAGE BATCH BOX V1.0.2 — Phase 1.2
+# IMAGE BATCH BOX V1.0.3 — Phase 1.3
 
 本仓库是 Android 本地图片批量处理箱的 Phase 1 源码项目。当前交付重点是可审查的 Kotlin/Compose 应用源码、可独立运行的 Java 核心模块和测试脚本。
 
@@ -9,10 +9,13 @@
 - JPEG、PNG、WebP 输出。
 - 批量最长边缩放、质量压缩、目标 KB 压缩（尽力达到，达不到时明确警告）。
 - EXIF Orientation 方向纠正。
+- 单张图片编辑：90°连续旋转、水平翻转、垂直翻转、拖动裁剪。
+- 编辑器内的打码区域与裁剪区域会随旋转/翻转同步变换；设置保存在本地批次快照中。
 - 手动区域打码：拖动框选，输出时以不透明黑色像素扁平化。
 - 图片重新编码为新文件，写入 `Pictures/ImageBatchBox/Processed`，不修改源文件。
 - EXIF 隐私字段复查：GPS、设备型号、序列号、拍摄时间、软件、描述及用户注释等字段；无法确认时不报告“已清除”。
 - SHA-256 流式精确重复检测；只标记，不自动删除。
+- 外部分享导入兼容 `EXTRA_STREAM`、`ClipData` 和 `Intent.data`，合并重复 URI。
 - 批量文件名模板：`{name}`、`{index}`、`{date}`、`{width}`、`{height}`、`{format}`、`{hash8}`。
 - Room 本地任务历史；单文件失败隔离，继续处理队列中的其他文件。
 - 最近处理结果通过 Android 系统 Sharesheet 分享。
@@ -21,6 +24,7 @@
 ## 2. 当前未实现（明确留待后续阶段）
 
 - 人脸、车牌、证件号、二维码、聊天头像昵称的自动识别：Phase 2 本地视觉/OCR模型。
+- 批量调色、滤镜、锐化、降噪、自动纠偏：后续编辑增强阶段；当前仅支持 90°旋转和水平/垂直翻转。
 - HEIC、AVIF、RAW、GIF 帧编辑、16-bit、ICC 专业色彩管理：后续格式引擎阶段。
 - 相似图 pHash 分组：当前仅做 SHA-256 完全相同检测。
 - 目录后台监听、自动分类、证件照规格库、背景抠图和替换：增强阶段。
@@ -61,7 +65,7 @@ ImageBatchBox/
 ## 5. 构建环境
 
 - Android Studio / Android Gradle Plugin 8.7.3
-- Gradle 8.9
+- Gradle 8.9（源码 ZIP 内含自动生成的 Gradle Wrapper）
 - JDK 17
 - Android SDK Platform 35
 - Android SDK Build Tools（由 Android Studio SDK Manager 安装）
@@ -72,10 +76,7 @@ ImageBatchBox/
 # 在项目根目录
 ./scripts/run_core_tests.sh
 
-# 首次使用时，如尚无 Gradle Wrapper，可在已安装 Gradle 8.9 的环境生成：
-gradle wrapper --gradle-version 8.9
-
-# 之后构建：
+# 完整源码 ZIP 已包含 Gradle Wrapper：
 ./gradlew :app:assembleDebug
 ```
 
@@ -87,22 +88,30 @@ app/build/outputs/apk/debug/app-debug.apk
 
 也可以用 Android Studio 打开项目根目录，等待 Gradle Sync 完成后运行 `app` 配置。
 
-## 6. Phase 1.2 构建与验证
+## 6. Phase 1.3 构建与验证
 
-- 应用版本：`1.0.2-phase1.2`，`versionCode 3`，`minSdk 29`，`targetSdk 35`，`compileSdk 35`。
-- 修复主界面 `Locale` 缺失导入，并修正 Jetpack Compose `verticalScroll` 导入包；显式声明 `androidx.activity:activity-ktx`。
-- GitHub Actions 构建已成功：[Run 49263438715](https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49263438715)。JDK 17、Android SDK 35、Gradle 8.9、核心测试、隐私静态检查、`:app:assembleDebug`、APK 校验及 artifact 上传全部通过。
-- Debug APK 已生成，SHA-256：`2759197ca151bf50e4cbe9440e296970ccfcb4da21f216e1ac4f94bc7cf6af8e`。从上述 Actions run 下载 `image-batch-box-debug-apk` artifact，保留期为 30 天（自 2026-12-14 起）。
-- 尚未执行模拟器或实体 Android 设备验收；SAF 导入、外部分享接收、MediaStore 输出、大图内存和进程死亡恢复仍需设备测试。
-- 详细构建记录和边界见 `docs/PHASE1_2_BUILD_QA.md`。
+- 应用版本：`1.0.3-phase1.3`，`versionCode 4`，`minSdk 29`，`targetSdk 35`，`compileSdk 35`。
+- 新增逐图 90°旋转、水平/垂直翻转、拖动裁剪；几何编辑与打码区域同步变换，并持久化到 AtomicFile 批次快照。
+- 导出顺序：EXIF方向纠正 → 用户旋转/翻转 → 不透明打码 → 裁剪 → 限制最长边 → 编码 → MediaStore 新副本 → 可读性及 EXIF 字段复查。
+- 外部分享导入同时读取 `EXTRA_STREAM`、`ClipData`、`Intent.data`，并去重 URI。
+- GitHub Actions 执行 Java 核心测试、隐私静态检查和 Android Debug APK 构建；成功后上传 APK、SHA-256、完整源码 ZIP（含 Gradle Wrapper）和构建报告。
+- 当前 CI / APK / 源码 ZIP 记录可从 [GitHub Actions](https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions) 查看。
+- 尚未执行实体 Android 设备验收；SAF、第三方分享、MediaStore、大图内存和进程死亡恢复仍需真机验证。
 
-## 7. Phase 1.2 测试结果
+## 7. 当前测试结果
 
-- Java 核心模块：`javac --release 11` 编译并运行 8 项自检，8/8 通过；GitHub Actions 重复运行通过。
-- 项目与隐私静态检查：本地和 GitHub Actions 均通过；Manifest 不声明 `INTERNET` 或 `MANAGE_EXTERNAL_STORAGE`。
-- Android Kotlin/Compose、Room、AtomicFile、MediaStore、ExifInterface：Android Debug APK 云端编译成功。
-- APK：已生成并校验 SHA-256；尚未在模拟器或实体设备安装运行。Java 核心测试和 APK 编译成功不等于设备端功能验收。
+- Java 核心模块：12/12 通过，覆盖命名模板、SHA-256、任务状态、恢复策略、内存预算、旋转角度规范化、裁剪边界和非法坐标。
+- 项目与隐私静态检查：通过；Manifest 不声明 `INTERNET` 或 `MANAGE_EXTERNAL_STORAGE`。
+- Android Kotlin/Compose Debug APK：GitHub Actions 云端构建通过。
+- APK 构建成功不等于真机功能验收；未执行的设备测试不标记为通过。
 
+## 8. 后续开发路线
+
+- Phase 1.4：亮度/对比度/饱和度、基础滤镜、锐化与降噪，先做非破坏性参数和稳定批量导出。
+- Phase 1.5：长图拼接、九宫格、证件照规格与背景处理；复杂抠图仅在可选本地模型可用时启用。
+- Phase 2：本地 OCR/视觉隐私辅助，覆盖人脸、车牌、证件号、二维码及截图文本；所有自动检测提供人工复核，不静默删除或自动发送。
+- Phase 3：目录规则、自动分类、可控监听、处理队列恢复、预览与回滚。
+- Phase 4：HEIC/AVIF/RAW/GIF、ICC/DPI/透明背景及更专业的色彩管理。
 ## 8. Build locally
 
 ```bash

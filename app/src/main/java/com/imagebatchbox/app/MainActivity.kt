@@ -132,7 +132,7 @@ class MainActivity : ComponentActivity() {
 
     private fun collectIncoming(intent: Intent?) {
         if (intent == null) return
-        val incoming = when (intent.action) {
+        val fromExtras = when (intent.action) {
             Intent.ACTION_SEND -> {
                 @Suppress("DEPRECATION")
                 listOfNotNull(intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
@@ -143,6 +143,12 @@ class MainActivity : ComponentActivity() {
             }
             else -> emptyList()
         }
+        // Some file managers populate ClipData even when EXTRA_STREAM is absent.
+        val fromClipData = intent.clipData?.let { clip ->
+            (0 until clip.itemCount).mapNotNull { index -> clip.getItemAt(index).uri }
+        }.orEmpty()
+        val fromData = if (intent.action == Intent.ACTION_SEND) listOfNotNull(intent.data) else emptyList()
+        val incoming = (fromExtras + fromClipData + fromData).distinct()
         incoming.forEach { uri ->
             try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             catch (_: Exception) { /* Some share providers grant only temporary access. */ }
@@ -177,7 +183,7 @@ private fun ImageBatchBoxScreen(viewModel: ImageBatchViewModel, onShareOutputs: 
             TopAppBar(title = {
                 Column {
                     Text("IMAGE BATCH BOX", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                    Text("本地图片批量处理箱 · Phase 1", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("本地图片批量处理箱 · Phase 1.3", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             })
         }

@@ -7,11 +7,13 @@
 3. Persist one Room task row as `PENDING`, then `PROCESSING`.
 4. Stream SHA-256 over the source URI.
 5. Read EXIF orientation separately; decode a sampled bitmap to constrain memory.
-6. Apply EXIF orientation, scale to the requested maximum dimension, then apply normalized manual redaction rectangles.
-7. Encode to JPEG / PNG / WebP. If a target size is set, lower lossy quality and then reduce dimensions in bounded steps.
-8. Create a unique MediaStore item under `Pictures/ImageBatchBox/Processed` using `IS_PENDING` while writing.
-9. Re-open the exported item to verify that it is decodable; inspect privacy-related EXIF tags when the format parser supports it.
-10. Mark the task `SUCCEEDED` or `FAILED`; one file's failure does not abort the remaining batch.
+6. Apply EXIF orientation, then the user's per-image quarter-turn rotation and horizontal/vertical flips.
+7. Apply normalized opaque redaction rectangles in the editor's transformed coordinate space.
+8. Apply the normalized crop rectangle after redaction, then constrain the longest edge to the memory budget.
+9. Encode to JPEG / PNG / WebP. If a target size is set, lower lossy quality and then reduce dimensions in bounded steps.
+10. Create a unique MediaStore item under `Pictures/ImageBatchBox/Processed` using `IS_PENDING` while writing.
+11. Re-open the exported item to verify that it is decodable; inspect privacy-related EXIF tags when the format parser supports it.
+12. Mark the task `SUCCEEDED` or `FAILED`; one file's failure does not abort the remaining batch.
 
 ## Memory policy
 
@@ -44,3 +46,12 @@
 - 每张图片开始处理前保存 `PROCESSING`，完成后保存 `SUCCEEDED` 或 `FAILED`。启动恢复时将残留 `PROCESSING` 规范化为 `FAILED`，用户可主动恢复未完成项，成功项跳过。
 - 图片解码根据 `Runtime.maxMemory()` 计算保守最长边上限（最长边最多 2304px）；预览先读取 bounds，再采样解码并按 EXIF 方向纠正。手动打码在可变工作位图上原位绘制，避免无必要的全尺寸复制。
 - 恢复快照与 MediaStore 输出不构成跨系统事务。若进程恰好在输出写入完成、状态快照落盘之前被强制结束，可能出现重复输出副本；源文件不会被覆盖。
+
+
+## Phase 1.3 geometry editing
+
+- `ImageTransform` stores quarter-turn rotation, horizontal/vertical flips and an optional normalized crop.
+- `TransformPolicy` is Android-independent and validates supported rotation values and crop bounds; its guards are exercised by dependency-free core tests.
+- Per-image transforms are stored in the existing AtomicFile session snapshot. Missing transform fields in older version-1 snapshots default to identity, preserving backward compatibility.
+- The editor preview applies the same transform order as export. Existing redaction and crop rectangles are mapped when a rotate/flip action is selected so they continue to cover the same visual content.
+- Redaction is applied before crop; this preserves the coordinate space used by the editor and avoids accidentally shifting privacy masks.

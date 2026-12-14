@@ -6,8 +6,9 @@ on:
     branches: [ main, master ]
   pull_request:
 
+# Build-only workflow: the default token is read-only.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: android-build-${{ github.ref }}
@@ -20,30 +21,6 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-        with:
-          persist-credentials: true
-
-      - name: Expand bootstrap source archive
-        if: ${{ hashFiles('bootstrap/part-*.b64') != '' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          cat bootstrap/part-*.b64 > /tmp/source.tar.xz.b64
-          base64 --decode /tmp/source.tar.xz.b64 > /tmp/source.tar.xz
-          echo "12c815a84ff6ac3504a1e02e2c6181bc1b975737535c4470b1472a80718686a5  /tmp/source.tar.xz" | sha256sum -c -
-          tar -xJf /tmp/source.tar.xz
-          cp -a image_batch_box_v1_phase1/. .
-          rm -rf image_batch_box_v1_phase1 bootstrap
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          # The default GITHUB_TOKEN has contents:write but not workflows:write.
-          # Keep the already-installed workflow unchanged; commit only app/source files.
-          git reset -- .github/workflows
-          if ! git diff --cached --quiet; then
-            git commit -m "chore: expand Phase 1.2 Android source"
-            git push
-          fi
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -64,6 +41,9 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Generate Gradle wrapper
+        run: gradle --no-daemon wrapper --gradle-version 8.9
+
       - name: Run dependency-free core tests
         run: ./scripts/run_core_tests.sh
 
@@ -71,7 +51,7 @@ jobs:
         run: ./scripts/check_project.sh
 
       - name: Assemble debug APK
-        run: gradle --no-daemon :app:assembleDebug
+        run: ./gradlew --no-daemon :app:assembleDebug
 
       - name: Verify APK exists and record checksum
         shell: bash
@@ -82,6 +62,17 @@ jobs:
           sha256sum "$APK" | tee app/build/outputs/apk/debug/SHA256SUMS.txt
           ls -lh "$APK"
 
+      - name: Package complete source ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          SOURCE_ZIP="dist/IMAGE-BATCH-BOX-${GITHUB_SHA:0:7}-source.zip"
+          zip -qr "$SOURCE_ZIP" . \
+            -x ".git/*" ".gradle/*" "app/build/*" "core/build/*" "dist/*"
+          sha256sum "$SOURCE_ZIP" | tee dist/SHA256SUMS.txt
+          ls -lh "$SOURCE_ZIP"
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -89,6 +80,16 @@ jobs:
           path: |
             app/build/outputs/apk/debug/app-debug.apk
             app/build/outputs/apk/debug/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload complete source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-batch-box-source-zip
+          path: |
+            dist/*.zip
+            dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
 

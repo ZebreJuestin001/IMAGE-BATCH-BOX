@@ -64,3 +64,20 @@ The current execution container has Java 21 but no Android SDK, no Gradle instal
 | Device/emulator tests | NOT RUN |
 
 The missing `java.util.Locale` import in `MainActivity.kt` was fixed. The app version was advanced to `1.0.2-phase1.2`, target SDK set to 35, and `androidx.activity:activity-ktx` declared explicitly. A GitHub Actions build workflow was added but not executed in this run. See `PHASE1_2_BUILD_QA.md`.
+
+
+## Phase 1.3 follow-up checks (2026-12-14)
+
+| Check | Result |
+|---|---|
+| Dependency-free Java core tests | PASS, 12/12 |
+| Rotation normalization | PASS |
+| Crop ordering and unit-bound clamping | PASS |
+| Crop minimum-edge validation | PASS |
+| NaN / infinite crop rejection | PASS |
+| Project and privacy static checks | PASS |
+| Android Gradle Kotlin/Compose build | PASS in GitHub Actions |
+| Debug APK assembly and checksum | PASS |
+| Emulator / physical-device installation | NOT RUN |
+| Crop/rotate/flip visual alignment on device | NOT RUN |
+| SAF / third-party share / MediaStore round-trip on device | NOT RUN |
