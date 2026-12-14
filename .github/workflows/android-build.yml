@@ -37,6 +37,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
+          # The default GITHUB_TOKEN has contents:write but not workflows:write.
+          # Keep the already-installed workflow unchanged; commit only app/source files.
+          git reset -- .github/workflows
           if ! git diff --cached --quiet; then
             git commit -m "chore: expand Phase 1.2 Android source"
             git push
