@@ -206,13 +206,21 @@ Workflow log confirms CORE_TESTS: 63/63 passed, all 29 static checks passed, all
 
 | Check | Result |
 |---|---|
-| A4 / A5 / Letter / 4×6 / 5×7 paper presets | Pending CI |
-| Custom paper 50–500 mm validation | Pending CI |
-| Custom landscape layout | Pending CI |
-| Per-photo independent copy counts | Pending CI |
-| Manual photo ordering keeps copy counts aligned | Static source check pending CI |
-| 300-placement total safety guard | Implemented; CI pending |
-| Dependency-free Java core tests | 73 expected; CI pending |
-| Project static checks | 35 expected; CI pending |
-| Android Kotlin/Compose build and Debug APK | Pending CI |
+| A4 / A5 / Letter / 4×6 / 5×7 paper presets | PASS |
+| Custom paper 50–500 mm validation | PASS |
+| Custom landscape layout | PASS |
+| Per-photo independent copy counts | PASS |
+| Manual photo ordering keeps copy counts aligned | PASS |
+| 300-placement total safety guard | PASS |
+| Dependency-free Java core tests | 73/73 PASS |
+| Project static checks | 35/35 PASS; 25 required files present |
+| Android Kotlin/Compose build and Debug APK | PASS, GitHub Actions run 49536115726 |
+| APK SHA-256 | e6a462000afe9127738785733a82363d9a8b51646d783b86daa48479d3ae8380 |
+| Complete source ZIP SHA-256 | 0667112a43742060c7db7f8f5296679c1ad17d4f695ce45f89bf69a368e8e302 |
 | Real-device PDF and printer QA | NOT RUN |
+
+CI reference: https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49536115726
+
+Built commit: d7055df80f19ee558433ad5e5323bc9ed42f33c5.
+
+Workflow log confirms CORE_TESTS: 73/73 passed, all 35 static checks passed, all 25 required source/config files present, Android Debug APK assembled successfully, APK checksum recorded, complete source ZIP and build reports uploaded. No physical Android device or printer was connected; installation, PDF visual rendering and printer hardware calibration remain NOT RUN.

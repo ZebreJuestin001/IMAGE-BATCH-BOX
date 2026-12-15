@@ -165,14 +165,17 @@ app/build/outputs/apk/debug/app-debug.apk
 - 每张照片单独设置 1–20 份；支持统一默认份数后再逐张微调。
 - 照片列表提供上移/下移排序；重排时同步移动该照片的份数配置。
 - 核心排版引擎继续使用物理毫米坐标、自动分页和 300 个排版位置上限。
-- Phase 1.9 CI 结果以最新 Actions run 为准；真机打印机验收另行记录。
+- GitHub Actions run 49536115726：73/73 核心测试、35/35 静态检查、25 项必要文件和 Android Debug APK 构建全部成功。
+- [Phase 1.9 CI 构建记录](https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49536115726)。
+- 真机打印机验收另行记录，CI 不代表物理打印测试通过。
 
 ## 7. 当前测试结果
 
-- Java 核心模块：**63/63 通过**，包含 A4/4×6 排版、混合尺寸、分页、边距、份数和输入边界测试。
-- 项目静态检查：**29/29 通过**；24 项必需源码/配置文件存在；Manifest 不声明 INTERNET 或 MANAGE_EXTERNAL_STORAGE。
-- Android Kotlin/Compose Debug APK：GitHub Actions run 49522378625 构建成功；APK 约 25.6 MB，完整源码 ZIP 约 167 KB。
-- APK、源码 ZIP 与完整交付包的 SHA-256 校验值，以交付包中的 `checksums.txt` 为准。
+- Java 核心模块：**73/73 通过**，覆盖 A4/A5/Letter/4×6/5×7、自定义纸张、横向排版、独立份数和输入边界。
+- 项目静态检查：**35/35 通过**；25 项必需源码/配置文件存在；Manifest 不声明 INTERNET 或 MANAGE_EXTERNAL_STORAGE。
+- Android Kotlin/Compose Debug APK：GitHub Actions run 49536115726 构建成功；APK 约 25.6 MB，完整源码 ZIP 约 172 KB。
+- APK SHA-256：`e6a462000afe9127738785733a82363d9a8b51646d783b86daa48479d3ae8380`。
+- 完整源码 ZIP SHA-256：`0667112a43742060c7db7f8f5296679c1ad17d4f695ce45f89bf69a368e8e302`。
 - 真机 PDF 生成、打印机实际纸张尺寸、硬件边距与 100% 比例验收仍未执行。
 - APK 构建成功不等于真机功能验收；未执行的设备测试不标记为通过。
 

@@ -14,6 +14,10 @@ Date: 2026-12-15
 ## Validation
 
 - Added 10 dependency-free Java tests for custom paper validation, standard paper dimensions, landscape paper and mixed per-photo copy counts.
-- Expected core test total: 73.
-- Android build, static checks and APK artifact status must be recorded from the Phase 1.9 CI run.
+- Core tests: **73/73 PASS**.
+- Static checks: **35/35 PASS**; 25 required project files present.
+- Android Kotlin/Compose Debug APK: **BUILD SUCCESSFUL**.
+- GitHub Actions run 49536115726: https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49536115726.
+- APK SHA-256: e6a462000afe9127738785733a82363d9a8b51646d783b86daa48479d3ae8380.
+- Source ZIP SHA-256: 0667112a43742060c7db7f8f5296679c1ad17d4f695ce45f89bf69a368e8e302.
 - Physical Android device and printer validation remain separate from CI.
