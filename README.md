@@ -1,4 +1,4 @@
-# IMAGE BATCH BOX V1.0.7 — Phase 1.7
+# IMAGE BATCH BOX V1.0.8 — Phase 1.8
 
 本仓库是 Android 本地图片批量处理箱的 Phase 1 源码项目。当前交付重点是可审查的 Kotlin/Compose 应用源码、可独立运行的 Java 核心模块和测试脚本。
 
@@ -30,6 +30,12 @@
 - 纯色背景替换：用户在预览中点击背景取样，使用边缘连通颜色泛洪与边缘柔化替换为白/浅蓝/红色；不宣称 AI 人像分割。
 - 每个规格独立保存为 JPEG，逐个验证后打包 ZIP；所有 MediaStore 输出使用 pending-write，失败时回滚删除本轮输出。
 - 超大源图按内存预算采样解码；处理图像像素上限约 120 万，目标输出单张最多 500 万像素。源 EXIF 不复制到证件照。
+- 证件照打印排版工作站：A4 与 4×6 英寸相纸，自动按照片物理尺寸和混合规格进行分页排版。
+- 读取 JPEG JFIF/EXIF DPI；无 DPI 元数据时明确按 300 DPI 估算，并提示用户可调整打印尺寸比例。
+- 每张照片支持 1–20 份，支持 25%–150% 尺寸比例、2–15 mm 页面边距、1–8 mm 照片间距及裁切辅助线。
+- Android PdfDocument 生成标准物理纸张尺寸 PDF；逐页复读校验页数和页面尺寸后发布到 Download/ImageBatchBox/PrintLayouts。
+- PDF 输出使用 MediaStore pending-write；导出失败时删除未完成文件。原始照片只读，按需逐张解码、复用最近图片并释放位图。
+- 纯 Java PrintLayoutSpec 实现确定性毫米级分页布局，最多 20 个源文件、每个 20 份、最多 300 个排版位置。
 - 拼接时按 EXIF 方向校正，逐张采样解码；根据设备堆内存限制输出像素总量、宽度和最长边，避免同时加载全部原图。
 - 批量文件名模板：`{name}`、`{index}`、`{date}`、`{width}`、`{height}`、`{format}`、`{hash8}`。
 - Room 本地任务历史；单文件失败隔离，继续处理队列中的其他文件。
@@ -103,9 +109,9 @@ app/build/outputs/apk/debug/app-debug.apk
 
 也可以用 Android Studio 打开项目根目录，等待 Gradle Sync 完成后运行 `app` 配置。
 
-## 6. Phase 1.5–1.7 构建与验证
+## 6. Phase 1.5–1.8 构建与验证
 
-- 应用版本：`1.0.7-phase1.7`，`versionCode 8`，`minSdk 29`，`targetSdk 35`，`compileSdk 35`。
+- 应用版本：`1.0.8-phase1.8`，`versionCode 9`，`minSdk 29`，`targetSdk 35`，`compileSdk 35`。
 - 新增长图拼接工作站：支持 2–30 张图片、纵向/横向拼接、顺序调整、0–80px 间距及白/深灰/浅灰背景。
 - 拼接引擎读取 EXIF 方向与源图尺寸，先计算统一宽度/高度布局，再根据设备堆大小限制输出像素预算和最长边。
 - 图片逐张解码、校正方向并绘制到单一输出画布；不把全部原图同时载入内存。
@@ -144,17 +150,26 @@ app/build/outputs/apk/debug/app-debug.apk
 - JPEG 写入 JFIF APP0 X/Y DPI；保存后复读校验 JPEG 尺寸与 DPI，再将多规格文件打包 ZIP。
 - 源图只读；图片与 ZIP 使用 MediaStore pending-write，校验完成后发布，失败清理本轮输出。
 - 处理图像按设备预算采样，约 1.2MP；输出可能因源图采样而放大，细节不会因此增加。原始 EXIF 不复制到证件照。
-- GitHub Actions run 49455408584：50/50 核心测试、23/23 静态检查和 Android Debug APK 构建全部成功；尚未执行的真机测试不计为通过。
+- GitHub Actions Phase 1.7 run 49455408584：50/50 核心测试、23/23 静态检查和 Android Debug APK 构建全部成功；Phase 1.8 状态以本轮新 CI 为准。
 - [Phase 1.7 CI 构建记录](https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49455408584)。
 
 ## 7. 当前测试结果
 
-- Java 核心模块：50/50 通过，覆盖图像处理、拼接、网格和证件照规格/裁剪/DPI 几何。
-- 项目静态检查：23/23 通过；20 项必需源码/配置文件存在；Manifest 不声明 INTERNET 或 MANAGE_EXTERNAL_STORAGE。
-- Android Kotlin/Compose Debug APK：GitHub Actions run 49455408584 构建成功；APK 约 25 MB，源码 ZIP 约 151 KB，含 Gradle Wrapper。
-- APK SHA-256：`dc8c64f20eded95ef1d370ed32e43f0b85be9ba71cca9e328e1a13bb81b0a001`。
-- 真机照片质量、MediaStore、打印 DPI 读取和 ZIP 解压验收仍未执行。
+- Java 核心模块：Phase 1.7 为 50/50；Phase 1.8 新增 13 项打印排版几何测试，本轮结果待 CI。
+- 项目静态检查：包含 PDF 导出、页数校验、裁切线、主界面和分享接线检查；本轮结果待 CI。
+- Android Kotlin/Compose Debug APK：本轮构建状态待 CI；真机 PDF 打印和纸张尺寸验收仍需设备验证。
 - APK 构建成功不等于真机功能验收；未执行的设备测试不标记为通过。
+
+### Phase 1.8 — Print Layout Studio
+
+- 支持 A4（210×297 mm）与 4×6 英寸（101.6×152.4 mm）两种纸张。
+- 最多选择 20 张照片；读取像素尺寸、EXIF 方向、JFIF/EXIF DPI，并据此计算物理尺寸。
+- 对没有 DPI 元数据的图片按 300 DPI 估算，界面明确标记来源；用户可用尺寸比例微调实际打印大小。
+- 每张照片 1–20 份；支持 25%–150% 尺寸比例、2–15 mm 页边距、1–8 mm 图片间距。
+- 自动混合规格排版、确定性分页、第一页布局预览与角部裁切辅助线。
+- 使用 Android PdfDocument 输出 PDF，页面尺寸按毫米换算为 PDF points；用 PdfRenderer 校验页数和页面可读性。
+- 输出目录：Download/ImageBatchBox/PrintLayouts；支持 Android Sharesheet 分享 PDF。
+- 打印时选择实际大小/100%，关闭“适合页面”自动缩放。纸张驱动、打印机不可打印边距与实际纸张尺寸仍需现场验证。
 
 ## 8. 后续开发路线
 

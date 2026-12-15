@@ -85,6 +85,8 @@ import com.imagebatchbox.app.processing.GridPhotoSplitDialog
 import com.imagebatchbox.app.processing.GridPhotoSplitEngine
 import com.imagebatchbox.app.processing.IdPhotoStudioDialog
 import com.imagebatchbox.app.processing.IdPhotoStudioEngine
+import com.imagebatchbox.app.processing.PrintLayoutDialog
+import com.imagebatchbox.app.processing.PrintLayoutEngine
 import com.imagebatchbox.app.processing.ImageEnhancementEngine
 import com.imagebatchbox.app.processing.ImageFilter
 import com.imagebatchbox.app.processing.ImageTransform
@@ -111,7 +113,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         collectIncoming(intent)
-        setContent { ImageBatchBoxScreen(viewModel, ::shareOutputs, ::shareZip) }
+        setContent { ImageBatchBoxScreen(viewModel, ::shareOutputs, ::shareZip, ::sharePdf) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -150,6 +152,16 @@ class MainActivity : ComponentActivity() {
         startActivity(Intent.createChooser(sendIntent, "分享切片 ZIP"))
     }
 
+    private fun sharePdf(uri: Uri) {
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/pdf"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newUri(contentResolver, "Photo print PDF", uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(Intent.createChooser(sendIntent, "分享打印 PDF"))
+    }
+
     private fun collectIncoming(intent: Intent?) {
         if (intent == null) return
         val fromExtras = when (intent.action) {
@@ -179,7 +191,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ImageBatchBoxScreen(viewModel: ImageBatchViewModel, onShareOutputs: (List<Uri>) -> Unit, onShareZip: (Uri) -> Unit) {
+private fun ImageBatchBoxScreen(viewModel: ImageBatchViewModel, onShareOutputs: (List<Uri>) -> Unit, onShareZip: (Uri) -> Unit, onSharePdf: (Uri) -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val history by viewModel.history.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -205,6 +217,15 @@ private fun ImageBatchBoxScreen(viewModel: ImageBatchViewModel, onShareOutputs: 
             catch (_: Exception) { /* Some providers grant temporary access only. */ }
             idPhotoUri = uri
         }
+    }
+    var printUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var showPrintLayoutStudio by remember { mutableStateOf(false) }
+    val printPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        uris.forEach { uri ->
+            try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            catch (_: Exception) { /* Some document providers grant temporary access only. */ }
+        }
+        printUris = uris.distinct().take(20)
     }
     val splitPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -349,6 +370,23 @@ private fun ImageBatchBoxScreen(viewModel: ImageBatchViewModel, onShareOutputs: 
                     OutlinedButton(onClick = { showIdPhotoStudio = true }, enabled = !state.isProcessing && !state.isRestoring) {
                         Text("打开")
                     }
+                }
+            }
+
+            Card {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("证件照打印排版工作站", fontWeight = FontWeight.SemiBold)
+                        Text("A4 / 4×6 相纸 · 混合规格 · 自动分页 · PDF", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    OutlinedButton(
+                        onClick = { showPrintLayoutStudio = true },
+                        enabled = !state.isProcessing && !state.isRestoring
+                    ) { Text("打开") }
                 }
             }
 
@@ -621,6 +659,20 @@ private fun ImageBatchBoxScreen(viewModel: ImageBatchViewModel, onShareOutputs: 
             },
             onShareImages = onShareOutputs,
             onShareZip = onShareZip
+        )
+    }
+
+    if (showPrintLayoutStudio) {
+        PrintLayoutDialog(
+            uris = printUris,
+            onPick = { printPicker.launch(arrayOf("image/*")) },
+            onDismiss = { showPrintLayoutStudio = false },
+            onExport = { request ->
+                withContext(Dispatchers.IO) {
+                    PrintLayoutEngine.exportPdf(context, request)
+                }
+            },
+            onSharePdf = onSharePdf
         )
     }
 

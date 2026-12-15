@@ -58,7 +58,20 @@ public final class CoreSelfTest {
         testIdPhotoRejectsInvalidDpi();
         testIdPhotoRejectsPixelBudget();
         testIdPhotoJfifDensitySegment();
-        System.out.println("CORE_TESTS: " + passed + "/50 passed");
+        testPrintPaperCatalog();
+        testPrintCopiesPackOn4x6();
+        testPrintMixedPhotoSizes();
+        testPrintA4Packing();
+        testPrintPagination();
+        testPrintMarginsAndGap();
+        testPrintRejectsOversizedPhoto();
+        testPrintRejectsInvalidPhotoDimensions();
+        testPrintRejectsInvalidCopyCount();
+        testPrintRejectsTooManyPhotos();
+        testPrintRejectsTooManyPlacements();
+        testPrintRejectsInvalidPaperGeometry();
+        testPrintLayoutDeterministic();
+        System.out.println("CORE_TESTS: " + passed + "/63 passed");
     }
     private static void check(boolean condition, String name) {
         if (!condition) throw new AssertionError(name);
@@ -380,6 +393,131 @@ public final class CoreSelfTest {
                 && segment[11] == 1 && segment[12] == 1 && segment[13] == 44
                 && segment[14] == 1 && segment[15] == 44,
                 "JFIF APP0 segment stores 300 DPI in both axes");
+    }
+
+    private static void testPrintPaperCatalog() {
+        PrintLayoutSpec.PaperPreset a4 = PrintLayoutSpec.findPaper("a4");
+        PrintLayoutSpec.PaperPreset photo = PrintLayoutSpec.findPaper("photo_4x6");
+        check(PrintLayoutSpec.papers().size() == 2 && a4 != null && photo != null
+                && a4.widthMm == 210.0 && a4.heightMm == 297.0
+                && Math.abs(photo.widthMm - 101.6) < 0.000001
+                && Math.abs(photo.heightMm - 152.4) < 0.000001,
+                "print paper catalog has A4 and 4x6 inch presets");
+    }
+    private static void testPrintCopiesPackOn4x6() {
+        PrintLayoutSpec.Layout layout = PrintLayoutSpec.layout(
+                java.util.List.of(new PrintLayoutSpec.Photo("jp-passport", 35, 45, 4)),
+                "photo_4x6", 5, 3);
+        check(layout.pages.size() == 1 && layout.totalCopies == 4
+                && layout.pages.get(0).placements.size() == 4,
+                "four 35x45 mm copies fit on one 4x6 sheet");
+    }
+    private static void testPrintMixedPhotoSizes() {
+        PrintLayoutSpec.Layout layout = PrintLayoutSpec.layout(
+                java.util.List.of(
+                        new PrintLayoutSpec.Photo("passport", 35, 45, 2),
+                        new PrintLayoutSpec.Photo("square", 51, 51, 2)),
+                "a4", 5, 3);
+        PrintLayoutSpec.Placement firstSquare = layout.pages.get(0).placements.get(2);
+        check(layout.pages.size() == 1 && layout.totalCopies == 4
+                && firstSquare.photoIndex == 1
+                && firstSquare.widthMm == 51.0 && firstSquare.heightMm == 51.0,
+                "mixed photo sizes retain their independent physical dimensions");
+    }
+    private static void testPrintA4Packing() {
+        PrintLayoutSpec.Layout layout = PrintLayoutSpec.layout(
+                java.util.List.of(new PrintLayoutSpec.Photo("id", 35, 45, 12)),
+                "a4", 5, 3);
+        check(layout.pages.size() == 1 && layout.pages.get(0).placements.size() == 12,
+                "twelve 35x45 mm copies fit on one A4 page");
+    }
+    private static void testPrintPagination() {
+        PrintLayoutSpec.Layout layout = PrintLayoutSpec.layout(
+                java.util.List.of(new PrintLayoutSpec.Photo("id", 35, 45, 20)),
+                "photo_4x6", 5, 3);
+        check(layout.pages.size() == 4 && layout.totalCopies == 20
+                && layout.pages.get(3).placements.size() == 2,
+                "4x6 print layout paginates overflow deterministically");
+    }
+    private static void testPrintMarginsAndGap() {
+        PrintLayoutSpec.Layout layout = PrintLayoutSpec.layout(
+                java.util.List.of(new PrintLayoutSpec.Photo("id", 35, 45, 2)),
+                "a4", 8, 4);
+        PrintLayoutSpec.Placement first = layout.pages.get(0).placements.get(0);
+        PrintLayoutSpec.Placement second = layout.pages.get(0).placements.get(1);
+        check(first.xMm == 8.0 && first.yMm == 8.0
+                && Math.abs(second.xMm - first.rightMm() - 4.0) < 0.000001,
+                "print layout honors page margin and horizontal gap");
+    }
+    private static void testPrintRejectsOversizedPhoto() {
+        boolean rejected = false;
+        try {
+            PrintLayoutSpec.layout(
+                    java.util.List.of(new PrintLayoutSpec.Photo("large", 100, 120, 1)),
+                    "photo_4x6", 10, 3);
+        } catch (IllegalArgumentException expected) { rejected = true; }
+        check(rejected, "print layout rejects photos larger than printable area");
+    }
+    private static void testPrintRejectsInvalidPhotoDimensions() {
+        boolean rejected = false;
+        try {
+            PrintLayoutSpec.layout(
+                    java.util.List.of(new PrintLayoutSpec.Photo("bad", Double.NaN, 45, 1)),
+                    "a4", 5, 3);
+        } catch (IllegalArgumentException expected) { rejected = true; }
+        check(rejected, "print layout rejects non-finite photo dimensions");
+    }
+    private static void testPrintRejectsInvalidCopyCount() {
+        boolean rejected = false;
+        try {
+            PrintLayoutSpec.layout(
+                    java.util.List.of(new PrintLayoutSpec.Photo("id", 35, 45, 21)),
+                    "a4", 5, 3);
+        } catch (IllegalArgumentException expected) { rejected = true; }
+        check(rejected, "print layout rejects copy counts above safety limit");
+    }
+    private static void testPrintRejectsTooManyPhotos() {
+        boolean rejected = false;
+        try {
+            java.util.List<PrintLayoutSpec.Photo> photos = new java.util.ArrayList<>();
+            for (int i = 0; i <= PrintLayoutSpec.MAX_PHOTOS; i++) {
+                photos.add(new PrintLayoutSpec.Photo("id-" + i, 35, 45, 1));
+            }
+            PrintLayoutSpec.layout(photos, "a4", 5, 3);
+        } catch (IllegalArgumentException expected) { rejected = true; }
+        check(rejected, "print layout rejects more than twenty source photos");
+    }
+    private static void testPrintRejectsTooManyPlacements() {
+        boolean rejected = false;
+        try {
+            java.util.List<PrintLayoutSpec.Photo> photos = new java.util.ArrayList<>();
+            for (int i = 0; i < PrintLayoutSpec.MAX_PHOTOS; i++) {
+                photos.add(new PrintLayoutSpec.Photo("id-" + i, 20, 20, 20));
+            }
+            PrintLayoutSpec.layout(photos, "a4", 5, 3);
+        } catch (IllegalArgumentException expected) { rejected = true; }
+        check(rejected, "print layout rejects more than three hundred placements");
+    }
+    private static void testPrintRejectsInvalidPaperGeometry() {
+        boolean rejected = false;
+        try {
+            PrintLayoutSpec.layout(java.util.List.of(new PrintLayoutSpec.Photo("id", 35, 45, 1)),
+                    (PrintLayoutSpec.PaperPreset) null, 5, 3);
+        } catch (IllegalArgumentException expected) { rejected = true; }
+        check(rejected, "print layout rejects invalid paper geometry");
+    }
+    private static void testPrintLayoutDeterministic() {
+        java.util.List<PrintLayoutSpec.Photo> photos = java.util.List.of(
+                new PrintLayoutSpec.Photo("a", 35, 45, 3),
+                new PrintLayoutSpec.Photo("b", 51, 51, 2));
+        PrintLayoutSpec.Layout first = PrintLayoutSpec.layout(photos, "a4", 5, 3);
+        PrintLayoutSpec.Layout second = PrintLayoutSpec.layout(photos, "a4", 5, 3);
+        PrintLayoutSpec.Placement a = first.pages.get(0).placements.get(4);
+        PrintLayoutSpec.Placement b = second.pages.get(0).placements.get(4);
+        check(first.pages.size() == second.pages.size()
+                && a.photoIndex == b.photoIndex && a.copyNumber == b.copyNumber
+                && a.xMm == b.xMm && a.yMm == b.yMm,
+                "print layout is deterministic for identical inputs");
     }
 
 }

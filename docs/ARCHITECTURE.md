@@ -102,3 +102,15 @@
 - Output images are saved under Pictures/ImageBatchBox/IDPhoto; the archive is saved under Download/ImageBatchBox/IDPhoto. The original image is read-only and source EXIF metadata is not copied.
 - Custom output is limited to 10–100 mm, 72–1,200 DPI in core validation, 4,000 px maximum edge and 5 MP total; the UI exposes 300 and 600 DPI. A sampled source may be upscaled to meet print dimensions, but upscaling does not create missing detail.
 - This feature does not provide face detection, automatic head/shoulder positioning, AI segmentation or regulatory compliance validation.
+
+
+## Phase 1.8 — Print Layout Studio
+
+- The Android SAF picker selects up to 20 source images. Inspection reads bounds, EXIF orientation and JFIF/EXIF density. Images without usable density metadata are explicitly estimated at 300 DPI; the UI exposes a print-size scale control rather than silently claiming a measured physical size.
+- Physical width and height are calculated as pixels × 25.4 / DPI after applying the EXIF orientation's axis swap. Mixed source sizes remain independent.
+- The pure-Java PrintLayoutSpec performs deterministic shelf packing in millimetres for A4 (210×297 mm) and 4×6 inch (101.6×152.4 mm) paper. It validates photo dimensions, margins, gaps, copy count, photo count and a 300-placement ceiling; overflow creates additional pages.
+- The Compose preview renders the first page and reports total pages and placements. The UI exposes 1–20 copies per selected photo, 25%–150% physical size scaling, 2–15 mm margins, 1–8 mm gaps and optional corner cut marks.
+- The Android engine creates each PDF page using PdfDocument. Physical mm coordinates are converted to points (72 points per inch); bitmap images are decoded on demand, EXIF-oriented and released after their last adjacent copy to bound memory.
+- The output is created under Download/ImageBatchBox/PrintLayouts with MediaStore IS_PENDING=1. PdfRenderer reopens the completed file and verifies the page count and readable page dimensions before the item is published. Failure deletes the pending PDF.
+- PDF sharing uses ACTION_SEND with application/pdf and a ClipData read grant. The original photos remain read-only. Print dialogs must use actual size/100% with fit-to-page scaling disabled.
+- Limitations: PDF page dimensions are rounded to whole points by Android PdfDocument; printer hardware margins, paper feed and physical output size require real-device/printer QA. No image rotation is applied by the packer; oversized images require reducing the print-size scale.

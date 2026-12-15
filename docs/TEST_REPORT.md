@@ -172,3 +172,24 @@ CI reference: https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49
 Built commit: cc72c86af8aa8156a5107fa9443f31bd29517933.
 
 Workflow log confirms CORE_TESTS: 50/50 passed, 23 static checks passed, 20 required source/config files present; source ZIP excludes generated .kotlin cache, Android Debug APK build successful, APK checksum recorded and complete source ZIP uploaded. No physical Android device was connected; device-only checks remain NOT RUN.
+
+
+## Phase 1.8 — Print Layout Studio (2026-12-15)
+
+| Check | Result |
+|---|---|
+| A4 and 4×6 paper catalogue | Pending CI |
+| Physical-size mixed photo packing | Pending CI |
+| A4 and 4×6 placement geometry | Pending CI |
+| Multi-page overflow and pagination | Pending CI |
+| Margin and gap enforcement | Pending CI |
+| Invalid dimensions / copy count / photo count | Pending CI |
+| 300-placement safety limit | Pending CI |
+| Deterministic layout output | Pending CI |
+| Dependency-free Java core tests | Pending CI (63 expected) |
+| Project/privacy static checks | Pending CI |
+| Android Kotlin/Compose build and Debug APK | Pending CI |
+| PdfRenderer reopen and page-count validation on device | NOT RUN |
+| Real printer paper size / margin / 100% scale QA | NOT RUN |
+| PDF visual and memory QA on physical Android device | NOT RUN |
+
