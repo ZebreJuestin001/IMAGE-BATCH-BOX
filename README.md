@@ -144,13 +144,16 @@ app/build/outputs/apk/debug/app-debug.apk
 - JPEG 写入 JFIF APP0 X/Y DPI；保存后复读校验 JPEG 尺寸与 DPI，再将多规格文件打包 ZIP。
 - 源图只读；图片与 ZIP 使用 MediaStore pending-write，校验完成后发布，失败清理本轮输出。
 - 处理图像按设备预算采样，约 1.2MP；输出可能因源图采样而放大，细节不会因此增加。原始 EXIF 不复制到证件照。
-- GitHub Actions / 设备 QA 状态以本节后续 CI 结果为准；尚未执行的真机测试不计为通过。
+- GitHub Actions run 49454945630：50/50 核心测试、23/23 静态检查和 Android Debug APK 构建全部成功；尚未执行的真机测试不计为通过。
+- [Phase 1.7 CI 构建记录](https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49454945630)。
 
 ## 7. 当前测试结果
 
-- Java 核心模块：50 项测试覆盖既有图像处理、拼接、网格和证件照几何逻辑；Phase 1.7 CI 结果待验证。
-- 项目与隐私静态检查：包含证件照引擎、DPI、ZIP 接线和版本号检查；Phase 1.7 CI 结果待验证。
-- Android Kotlin/Compose Debug APK：Phase 1.7 CI 构建待验证；真机照片质量、MediaStore、打印 DPI 读取仍需设备验收。
+- Java 核心模块：50/50 通过，覆盖图像处理、拼接、网格和证件照规格/裁剪/DPI 几何。
+- 项目静态检查：23/23 通过；20 项必需源码/配置文件存在；Manifest 不声明 INTERNET 或 MANAGE_EXTERNAL_STORAGE。
+- Android Kotlin/Compose Debug APK：GitHub Actions run 49454945630 构建成功；APK 约 25 MB，源码 ZIP 约 151 KB，含 Gradle Wrapper。
+- APK SHA-256：`357a90a936d79a5e5140d4a12b3543fa7942b1331af9baddd8b34f04724b63fe`。
+- 真机照片质量、MediaStore、打印 DPI 读取和 ZIP 解压验收仍未执行。
 - APK 构建成功不等于真机功能验收；未执行的设备测试不标记为通过。
 
 ## 8. 后续开发路线

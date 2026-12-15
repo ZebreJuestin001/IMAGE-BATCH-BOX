@@ -26,4 +26,6 @@ Date: 2026-12-15
 ## Tests
 
 - 13 new dependency-free Java tests added; expected core total: 50.
-- GitHub Actions result to be recorded after Phase 1.7 build.
+- GitHub Actions run 49454945630: SUCCESS; 50/50 core tests, 23/23 static checks, 20 required files and Android Debug APK build passed.
+- APK SHA-256: 357a90a936d79a5e5140d4a12b3543fa7942b1331af9baddd8b34f04724b63fe.
+- Physical-device picker, MediaStore, DPI reader, ZIP and visual QA remain NOT RUN.
