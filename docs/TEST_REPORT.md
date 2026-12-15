@@ -189,8 +189,7 @@ Workflow log confirms CORE_TESTS: 50/50 passed, 23 static checks passed, 20 requ
 | Dependency-free Java core tests | 63/63 PASS |
 | Project/privacy static checks | 29/29 PASS; 24 required files present |
 | Android Kotlin/Compose build and Debug APK | PASS, GitHub Actions run 49522378625 |
-| APK SHA-256 | 05a290988eaba0e40c17b9e75d89c6d0a46c9da26ffa54a93b9adaab05bff7e6 |
-| Source ZIP SHA-256 | 3c99025b71b052ba500763395941e1be2869f2c20b3887429485b29f156e5857 |
+| APK / source / delivery bundle SHA-256 | Recorded in the external delivery checksums file |
 | PdfRenderer reopen and page-count validation on device | NOT RUN |
 | Real printer paper size / margin / 100% scale QA | NOT RUN |
 | PDF visual and memory QA on physical Android device | NOT RUN |
@@ -200,4 +199,4 @@ CI reference: https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49
 
 Built commit: 2653cf172abaaa1674911874ea7902a3daf6d108.
 
-Workflow log confirms CORE_TESTS: 63/63 passed, all 29 static checks passed, all 24 required source/config files present, Android Debug APK built successfully, source ZIP packaged and build reports uploaded. No physical Android device or printer was connected; device-level PDF and printer checks remain NOT RUN.
+Workflow log confirms CORE_TESTS: 63/63 passed, all 29 static checks passed, all 24 required source/config files present, Android Debug APK built successfully, source ZIP packaged and build reports uploaded. The documentation-sync commit was also rebuilt successfully in run 49523221686. No physical Android device or printer was connected; device-level PDF and printer checks remain NOT RUN.

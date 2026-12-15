@@ -151,7 +151,8 @@ app/build/outputs/apk/debug/app-debug.apk
 - 源图只读；图片与 ZIP 使用 MediaStore pending-write，校验完成后发布，失败清理本轮输出。
 - 处理图像按设备预算采样，约 1.2MP；输出可能因源图采样而放大，细节不会因此增加。原始 EXIF 不复制到证件照。
 - GitHub Actions Phase 1.8 run 49522378625：63/63 核心测试、29/29 静态检查、24 项必要文件和 Android Debug APK 构建全部成功。
-- [Phase 1.8 CI 构建记录](https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49522378625)。
+- [Phase 1.8 功能构建记录](https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49522378625)。
+- [Phase 1.8 文档同步后的复核构建](https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49523221686)。
 - [Phase 1.7 CI 构建记录](https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49455408584)。
 
 ## 7. 当前测试结果
@@ -159,8 +160,7 @@ app/build/outputs/apk/debug/app-debug.apk
 - Java 核心模块：**63/63 通过**，包含 A4/4×6 排版、混合尺寸、分页、边距、份数和输入边界测试。
 - 项目静态检查：**29/29 通过**；24 项必需源码/配置文件存在；Manifest 不声明 INTERNET 或 MANAGE_EXTERNAL_STORAGE。
 - Android Kotlin/Compose Debug APK：GitHub Actions run 49522378625 构建成功；APK 约 25.6 MB，完整源码 ZIP 约 167 KB。
-- APK SHA-256：`05a290988eaba0e40c17b9e75d89c6d0a46c9da26ffa54a93b9adaab05bff7e6`。
-- 完整源码 ZIP SHA-256：`3c99025b71b052ba500763395941e1be2869f2c20b3887429485b29f156e5857`。
+- APK、源码 ZIP 与完整交付包的 SHA-256 校验值，以交付包中的 `checksums.txt` 为准。
 - 真机 PDF 生成、打印机实际纸张尺寸、硬件边距与 100% 比例验收仍未执行。
 - APK 构建成功不等于真机功能验收；未执行的设备测试不标记为通过。
 
