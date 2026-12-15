@@ -254,12 +254,19 @@ class ImageBatchViewModel(application: Application) : AndroidViewModel(applicati
 
     fun setWatermarkImage(uri: Uri) {
         viewModelScope.launch {
-            val durable = withContext(Dispatchers.IO) { ensureDurableUri(uri) }
-            val next = _state.value.options.copy(
-                watermark = _state.value.options.watermark.copy(imageUri = durable.toString())
-            )
-            updateBatchOptions(next, persist = true)
-            _state.value = _state.value.copy(statusMessage = "水印图片已保存；批量导出时会叠加到新副本。")
+            runCatching {
+                withContext(Dispatchers.IO) { ensureDurableUri(uri) }
+            }.onSuccess { durable ->
+                val next = _state.value.options.copy(
+                    watermark = _state.value.options.watermark.copy(imageUri = durable.toString())
+                )
+                updateBatchOptions(next, persist = true)
+                _state.value = _state.value.copy(statusMessage = "水印图片已保存；批量导出时会叠加到新副本。")
+            }.onFailure { error ->
+                _state.value = _state.value.copy(
+                    statusMessage = "无法保存水印图片：${error.message ?: "读取失败"}"
+                )
+            }
         }
     }
 

@@ -197,8 +197,10 @@ object ImageEnhancementEngine {
         options.imageUri?.let { rawUri ->
             val overlay = decodeOverlay(context, Uri.parse(rawUri))
             try {
-                val maxWidth = (target.width * options.scalePercent / 100f)
-                    .coerceIn(24f, min(target.width.toFloat(), 640f))
+                val maxWidth = min(
+                    target.width.toFloat(),
+                    max(1f, (target.width * options.scalePercent / 100f).coerceAtMost(640f))
+                )
                 val factor = min(1f, maxWidth / overlay.width.toFloat())
                 val width = max(1, (overlay.width * factor).roundToInt())
                 val height = max(1, (overlay.height * factor).roundToInt())

@@ -178,6 +178,12 @@ private fun ImageBatchBoxScreen(viewModel: ImageBatchViewModel, onShareOutputs: 
         if (uri != null) viewModel.setWatermarkImage(uri)
     }
 
+    var quality by remember { mutableStateOf(0.85f) }
+    var maxDimension by remember { mutableStateOf("2048") }
+    var targetKb by remember { mutableStateOf("0") }
+    var template by remember { mutableStateOf("{name}_processed_{index}") }
+    var format by remember { mutableStateOf(OutputFormat.JPEG) }
+    var editing by remember { mutableStateOf<ImageEntry?>(null) }
     var batchOptions by remember { mutableStateOf(ProcessOptions()) }
     var previousBatchOptions by remember { mutableStateOf<ProcessOptions?>(null) }
     var sliderEditing by remember { mutableStateOf(false) }
@@ -209,13 +215,6 @@ private fun ImageBatchBoxScreen(viewModel: ImageBatchViewModel, onShareOutputs: 
         sliderEditing = false
         viewModel.updateBatchOptions(batchOptions, persist = true)
     }
-
-    var quality by remember { mutableStateOf(0.85f) }
-    var maxDimension by remember { mutableStateOf("2048") }
-    var targetKb by remember { mutableStateOf("0") }
-    var template by remember { mutableStateOf("{name}_processed_{index}") }
-    var format by remember { mutableStateOf(OutputFormat.JPEG) }
-    var editing by remember { mutableStateOf<ImageEntry?>(null) }
 
     Scaffold(
         topBar = {
