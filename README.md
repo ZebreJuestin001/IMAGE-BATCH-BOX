@@ -174,8 +174,7 @@ app/build/outputs/apk/debug/app-debug.apk
 - Java 核心模块：**73/73 通过**，覆盖 A4/A5/Letter/4×6/5×7、自定义纸张、横向排版、独立份数和输入边界。
 - 项目静态检查：**35/35 通过**；25 项必需源码/配置文件存在；Manifest 不声明 INTERNET 或 MANAGE_EXTERNAL_STORAGE。
 - Android Kotlin/Compose Debug APK：GitHub Actions run 49536115726 构建成功；APK 约 25.6 MB，完整源码 ZIP 约 172 KB。
-- APK SHA-256：`e6a462000afe9127738785733a82363d9a8b51646d783b86daa48479d3ae8380`。
-- 完整源码 ZIP SHA-256：`0667112a43742060c7db7f8f5296679c1ad17d4f695ce45f89bf69a368e8e302`。
+- APK、完整源码 ZIP 与构建报告的 SHA-256 校验值记录在随版本交付的 `checksums.txt` 中。
 - 真机 PDF 生成、打印机实际纸张尺寸、硬件边距与 100% 比例验收仍未执行。
 - APK 构建成功不等于真机功能验收；未执行的设备测试不标记为通过。
 

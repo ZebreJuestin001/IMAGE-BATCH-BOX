@@ -18,6 +18,5 @@ Date: 2026-12-15
 - Static checks: **35/35 PASS**; 25 required project files present.
 - Android Kotlin/Compose Debug APK: **BUILD SUCCESSFUL**.
 - GitHub Actions run 49536115726: https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49536115726.
-- APK SHA-256: e6a462000afe9127738785733a82363d9a8b51646d783b86daa48479d3ae8380.
-- Source ZIP SHA-256: 0667112a43742060c7db7f8f5296679c1ad17d4f695ce45f89bf69a368e8e302.
+- Exact APK, source ZIP and build-report hashes are recorded in the delivered `checksums.txt` manifest.
 - Physical Android device and printer validation remain separate from CI.
