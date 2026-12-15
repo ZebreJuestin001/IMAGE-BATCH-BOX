@@ -116,6 +116,11 @@ Built commit: `ca529057174a794c98b2ad279f11868d425489be`.
 | Maximum long-side guard | PASS in local dependency-free Java tests |
 | Invalid image count / impossible aspect ratio | PASS in local dependency-free Java tests |
 | Dependency-free Java core tests | 27/27 PASS locally |
-| Project/privacy static checks | PASS locally; CI confirmation pending |
-| Android Kotlin/Compose build and APK | Pending CI |
+| Project/privacy static checks | PASS in GitHub Actions run 49429276528 |
+| Android Kotlin/Compose build and APK | PASS in GitHub Actions run 49429276528 |
+| APK SHA-256 | `705e3ecc7e0022ec5349178ab0447590ee9a56501510e60858bf3b9b08f212a6` |
+| Source ZIP SHA-256 | `c04a987d41cfc00debab0bee73a889e0afd988410aed890014cf894a502d8889` |
 | Physical-device picker, MediaStore and visual QA | NOT RUN |
+
+CI run: https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49429276528
+Built commit: `9e76d669f6debbbb381573c5b5ff9dd201dab6f3`.

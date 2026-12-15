@@ -25,4 +25,6 @@ Date: 2026-12-15
 ## Tests
 
 - Dependency-free Java core suite: 27/27 passed locally.
-- CI and APK result to be recorded after the workflow completes.
+- GitHub Actions run 49429276528: SUCCESS; 27/27 core tests, static checks and Android Debug APK build passed.
+- APK SHA-256: `705e3ecc7e0022ec5349178ab0447590ee9a56501510e60858bf3b9b08f212a6`.
+- Source ZIP SHA-256: `c04a987d41cfc00debab0bee73a889e0afd988410aed890014cf894a502d8889`.

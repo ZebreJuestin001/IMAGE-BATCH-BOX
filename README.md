@@ -117,7 +117,7 @@ app/build/outputs/apk/debug/app-debug.apk
 
 - Java 核心模块：27/27 通过，新增纵向/横向拼接几何、间距、输出像素预算、最长边限制及非法输入拒绝测试。
 - 项目与隐私静态检查：通过；Manifest 不声明 `INTERNET` 或 `MANAGE_EXTERNAL_STORAGE`。
-- Android Kotlin/Compose Debug APK：以 Phase 1.5 GitHub Actions 实际构建结果为准；未完成的云端/真机测试不标记为通过。
+- Android Kotlin/Compose Debug APK：GitHub Actions run 49429276528 构建成功；APK 约 25 MB，完整源码 ZIP 约 120 KB。
 - APK 构建成功不等于真机功能验收；未执行的设备测试不标记为通过。
 
 ## 8. 后续开发路线
