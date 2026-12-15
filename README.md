@@ -1,4 +1,4 @@
-# IMAGE BATCH BOX V1.0.5 — Phase 1.5
+# IMAGE BATCH BOX V1.0.6 — Phase 1.6
 
 本仓库是 Android 本地图片批量处理箱的 Phase 1 源码项目。当前交付重点是可审查的 Kotlin/Compose 应用源码、可独立运行的 Java 核心模块和测试脚本。
 
@@ -20,6 +20,10 @@
 - 水印：文字水印、透明 PNG 等图片水印、透明度与尺寸控制、平铺模式；水印资源通过用户选择的 URI 读取并保存在本地会话。
 - 增强参数统一应用于所有选中图片；编辑器提供当前参数与水印的缩略预览，并支持参数撤销、重置和保存。
 - 长图拼接工作站：2–30 张图片，支持纵向/横向拼接、顺序调整、间距与背景色设置，结果保存到独立 MediaStore 目录并可分享。
+- 九宫格与图片分割工作站：单张图片支持 2×2、3×3、4×4 和自定义行列（每轴 2–10、总计最多 64 片），提供网格预览。
+- 分割结果逐片导出为独立 PNG，并自动打包 ZIP；整数边界分配余数像素，保证所有切片无缝覆盖整个处理画面。
+- 切片与 ZIP 使用 MediaStore pending-write，完成尺寸/ZIP 条目验证后统一发布；失败时清理未完成输出，原图只读。
+- 超大源图按设备堆内存预算采样缩小后分割；PNG 编码无损，但超大图的处理像素尺寸可能低于原图尺寸。输出不保留源 EXIF 元数据。
 - 拼接时按 EXIF 方向校正，逐张采样解码；根据设备堆内存限制输出像素总量、宽度和最长边，避免同时加载全部原图。
 - 批量文件名模板：`{name}`、`{index}`、`{date}`、`{width}`、`{height}`、`{format}`、`{hash8}`。
 - Room 本地任务历史；单文件失败隔离，继续处理队列中的其他文件。
@@ -32,7 +36,7 @@
 - 自动透视纠偏、曲线/HSL、局部蒙版、专业色彩管理：后续增强阶段；当前提供基础全局色调与滤镜参数。
 - HEIC、AVIF、RAW、GIF 帧编辑、16-bit、ICC 专业色彩管理：后续格式引擎阶段。
 - 相似图 pHash 分组：当前仅做 SHA-256 完全相同检测。
-- 九宫格、证件照规格库、背景抠图和替换：后续 Phase 1.6 / 1.7。
+- 证件照规格库与纯色背景替换：后续 Phase 1.7；复杂抠图仅在可选本地模型可用时启用。
 - 后台无界持续执行：当前恢复机制在应用重新打开后由用户点击恢复，不承诺应用被系统结束后仍在后台自动运行；后续可在验证 WorkManager 后增加可控后台执行。
 - 原子快照与 MediaStore 写入不是跨存储事务。若应用恰好在图片写出成功、快照尚未记录成功状态的极短窗口被强制终止，恢复时可能重复生成一张副本；原图不会受影响。
 - 全局拦截其他应用分享：Android 普通应用不能保证拦截所有应用的外发分享。本项目仅接收系统分享意图，并提供本应用处理结果的分享入口；本阶段只复查已知 EXIF 字段，图像画面敏感信息仍需人工检查。
@@ -55,10 +59,10 @@ ImageBatchBox/
 │   └── src/main/java/com/imagebatchbox/app/
 │       ├── MainActivity.kt      # 导入、参数、队列、手动打码、分享
 │       ├── data/                # Room 任务记录
-│       ├── processing/          # Bitmap处理、EXIF、打码、MediaStore导出、长图拼接
+│       ├── processing/          # Bitmap处理、EXIF、打码、MediaStore导出、长图拼接、九宫格分割
 │       └── ui/                  # ViewModel与UI状态
 ├── core/                        # 不依赖Android的Java核心逻辑
-│   └── src/main/java/...        # 命名模板、SHA-256、任务状态机、拼接几何与内存边界
+│   └── src/main/java/...        # 命名模板、SHA-256、任务状态机、拼接/网格几何与边界
 ├── docs/                        # 架构与测试报告
 ├── .github/workflows/           # GitHub-hosted Android build workflow
 └── scripts/                     # 核心测试、静态检查与Android构建脚本
@@ -93,9 +97,9 @@ app/build/outputs/apk/debug/app-debug.apk
 
 也可以用 Android Studio 打开项目根目录，等待 Gradle Sync 完成后运行 `app` 配置。
 
-## 6. Phase 1.5 构建与验证
+## 6. Phase 1.5–1.6 构建与验证
 
-- 应用版本：`1.0.5-phase1.5`，`versionCode 6`，`minSdk 29`，`targetSdk 35`，`compileSdk 35`。
+- 应用版本：`1.0.6-phase1.6`，`versionCode 7`，`minSdk 29`，`targetSdk 35`，`compileSdk 35`。
 - 新增长图拼接工作站：支持 2–30 张图片、纵向/横向拼接、顺序调整、0–80px 间距及白/深灰/浅灰背景。
 - 拼接引擎读取 EXIF 方向与源图尺寸，先计算统一宽度/高度布局，再根据设备堆大小限制输出像素预算和最长边。
 - 图片逐张解码、校正方向并绘制到单一输出画布；不把全部原图同时载入内存。
@@ -111,7 +115,19 @@ app/build/outputs/apk/debug/app-debug.apk
 - 导出顺序：EXIF方向纠正 → 用户旋转/翻转 → 色调/滤镜/锐化/降噪 → 水印 → 不透明打码 → 裁剪 → 限制最长边 → 编码 → MediaStore 新副本 → 可读性及 EXIF 字段复查。
 - GitHub Actions 执行 Java 核心测试、隐私静态检查和 Android Debug APK 构建；成功后上传 APK、SHA-256、完整源码 ZIP（含 Gradle Wrapper）和构建报告。
 - 当前 CI / APK / 源码 ZIP 记录可从 [GitHub Actions](https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions) 查看。
-- 尚未执行实体 Android 设备验收；图片水印 URI 授权、第三方文件管理器分享、MediaStore、大图内存和滤镜视觉质量仍需真机验证。
+- 尚未执行实体 Android 设备验收；图片水印 URI 授权、第三方文件管理器分享、MediaStore、大图内存、PNG/ZIP 读取及滤镜视觉质量仍需真机验证。
+
+
+### Phase 1.6 — Grid & Photo Split Studio
+
+- 单张图片选择，提供 2×2、3×3、4×4 快捷预设及 2–10 行/列自定义网格；切片总数上限 64。
+- 预览叠加网格线；用户可自定义输出文件名前缀。
+- GridSplitLayout 使用整数边界计算每格位置，余数像素分配到末端单元，所有切片总面积严格等于处理图像面积。
+- 逐片生成 PNG，不修改源图片；透明像素保留，PNG 编码无损。
+- 超大图根据运行时堆预算使用 inSampleSize 降采样，避免全分辨率位图导致 OOM；结果界面显示实际处理尺寸。
+- 切片写入 Pictures/ImageBatchBox/Split，ZIP 写入 Download/ImageBatchBox/Split；每个文件先以 IS_PENDING=1 写入。
+- 重新读取每个 PNG 校验尺寸，并遍历 ZIP 条目验证数量后再发布全部输出；失败时删除本轮创建的文件。
+- 可分别通过 Android Sharesheet 分享所有 PNG 或 ZIP；不申请网络或全盘存储权限。
 
 ## 7. 当前测试结果
 
@@ -122,7 +138,6 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ## 8. 后续开发路线
 
-- Phase 1.6：九宫格与照片分割。
 - Phase 1.7：证件照规格库与纯色背景替换；复杂抠图仅在可选本地模型可用时启用。
 - Phase 2：本地 OCR/视觉隐私辅助，覆盖人脸、车牌、证件号、二维码及截图文本；所有自动检测提供人工复核，不静默删除或自动发送。
 - Phase 3：目录规则、自动分类、可控监听、处理队列恢复、预览与回滚。

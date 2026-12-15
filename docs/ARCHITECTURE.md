@@ -77,3 +77,15 @@
 - `LongImageStitcher` allocates one output bitmap and decodes each source sequentially with `inSampleSize`; each source is orientation-corrected, drawn, and recycled before the next is decoded.
 - Output is a new JPEG MediaStore item under `Pictures/ImageBatchBox/Composed`. It is written with `IS_PENDING=1`, reopened to verify dimensions, then published. A failed write is deleted.
 - The source images are never modified. The output is JPEG and does not preserve source EXIF metadata. If the output would exceed safe dimensions or memory, the engine rejects it with an actionable error rather than attempting an unbounded allocation.
+
+
+## Phase 1.6 — Grid & Photo Split Studio
+
+- The user selects one image through SAF. The picker grant is persisted when the provider supports it; otherwise the temporary grant is used for the active session.
+- GridSplitLayout is Android-independent. It validates 2–10 rows and columns, caps the total at 64 tiles, and computes row-major integer boundaries using long multiplication. The sum of tile areas equals the processed bitmap area, including non-divisible width/height remainders.
+- The preview decodes a sampled, EXIF-oriented bitmap on an IO dispatcher and draws the requested grid overlay. Preview bitmaps are recycled when replaced or when the dialog leaves composition.
+- The export engine reads bounds and EXIF orientation, chooses a power-of-two inSampleSize using the runtime heap budget and maximum edge, then processes one tile bitmap at a time.
+- Tiles are independent PNG files in Pictures/ImageBatchBox/Split; PNG preserves alpha and is lossless relative to the processed bitmap. Very large inputs may be downsampled before splitting; the UI reports the actual processed dimensions. Source EXIF metadata is not carried into tiles.
+- A ZIP is streamed from the pending tile URIs to Download/ImageBatchBox/Split. Each PNG is reopened to verify its dimensions; the ZIP is reopened and its non-directory entry count is checked.
+- All tile and ZIP entries remain IS_PENDING=1 until verification completes. They are then published; if any step fails, all URIs created by that run are deleted. Original source URIs are never opened for write.
+- PNG and ZIP sharing use Android Sharesheet with URI read grants. No network or broad storage permission is introduced.

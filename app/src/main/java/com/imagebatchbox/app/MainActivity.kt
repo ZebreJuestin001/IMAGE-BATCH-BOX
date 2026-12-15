@@ -81,6 +81,8 @@ import com.imagebatchbox.app.processing.ImageCrop
 import com.imagebatchbox.app.processing.ImageEnhancement
 import com.imagebatchbox.app.processing.LongImageStitchDialog
 import com.imagebatchbox.app.processing.LongImageStitcher
+import com.imagebatchbox.app.processing.GridPhotoSplitDialog
+import com.imagebatchbox.app.processing.GridPhotoSplitEngine
 import com.imagebatchbox.app.processing.ImageEnhancementEngine
 import com.imagebatchbox.app.processing.ImageFilter
 import com.imagebatchbox.app.processing.ImageTransform
@@ -107,7 +109,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         collectIncoming(intent)
-        setContent { ImageBatchBoxScreen(viewModel, ::shareOutputs) }
+        setContent { ImageBatchBoxScreen(viewModel, ::shareOutputs, ::shareZip) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -134,6 +136,16 @@ class MainActivity : ComponentActivity() {
         sendIntent.clipData = clip
         sendIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         startActivity(Intent.createChooser(sendIntent, "分享已处理图片"))
+    }
+
+    private fun shareZip(uri: Uri) {
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/zip"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newUri(contentResolver, "Image split ZIP", uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(Intent.createChooser(sendIntent, "分享切片 ZIP"))
     }
 
     private fun collectIncoming(intent: Intent?) {
@@ -165,7 +177,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ImageBatchBoxScreen(viewModel: ImageBatchViewModel, onShareOutputs: (List<Uri>) -> Unit) {
+private fun ImageBatchBoxScreen(viewModel: ImageBatchViewModel, onShareOutputs: (List<Uri>) -> Unit, onShareZip: (Uri) -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val history by viewModel.history.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -181,6 +193,15 @@ private fun ImageBatchBoxScreen(viewModel: ImageBatchViewModel, onShareOutputs: 
     }
     var stitchUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var showStitchStudio by remember { mutableStateOf(false) }
+    var splitUri by remember { mutableStateOf<Uri?>(null) }
+    var showGridSplitStudio by remember { mutableStateOf(false) }
+    val splitPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            catch (_: Exception) { /* Some providers grant temporary access only. */ }
+            splitUri = uri
+        }
+    }
     val stitchPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         uris.forEach { uri ->
             try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -283,6 +304,22 @@ private fun ImageBatchBoxScreen(viewModel: ImageBatchViewModel, onShareOutputs: 
                         Text("纵向 / 横向拼接 · 自动处理尺寸与内存限制", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     OutlinedButton(onClick = { showStitchStudio = true }, enabled = !state.isProcessing && !state.isRestoring) {
+                        Text("打开")
+                    }
+                }
+            }
+
+            Card {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("九宫格与图片分割工作站", fontWeight = FontWeight.SemiBold)
+                        Text("2×2 / 3×3 / 4×4 / 自定义网格 · PNG + ZIP", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    OutlinedButton(onClick = { showGridSplitStudio = true }, enabled = !state.isProcessing && !state.isRestoring) {
                         Text("打开")
                     }
                 }
@@ -516,6 +553,28 @@ private fun ImageBatchBoxScreen(viewModel: ImageBatchViewModel, onShareOutputs: 
                 }
             },
             onShare = { uri -> onShareOutputs(listOf(uri)) }
+        )
+    }
+
+    if (showGridSplitStudio) {
+        GridPhotoSplitDialog(
+            uri = splitUri,
+            onPick = { splitPicker.launch(arrayOf("image/*")) },
+            onClear = { splitUri = null },
+            onDismiss = { showGridSplitStudio = false },
+            onSplit = { rows, columns, baseName ->
+                withContext(Dispatchers.IO) {
+                    GridPhotoSplitEngine.splitAndSave(
+                        context,
+                        requireNotNull(splitUri) { "请先选择一张图片" },
+                        rows,
+                        columns,
+                        baseName
+                    )
+                }
+            },
+            onShareImages = onShareOutputs,
+            onShareZip = onShareZip
         )
     }
 

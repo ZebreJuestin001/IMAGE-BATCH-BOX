@@ -35,7 +35,17 @@ public final class CoreSelfTest {
         testStitchLongSideLimit();
         testStitchRejectsInvalidCount();
         testStitchRejectsImpossibleAspectRatio();
-        System.out.println("CORE_TESTS: " + passed + "/27 passed");
+        testGridSplitTwoByTwo();
+        testGridSplitRemainderCoverage();
+        testGridSplitFourByFour();
+        testGridSplitCustomGrid();
+        testGridSplitMaximumTileCount();
+        testGridSplitRejectsInvalidRows();
+        testGridSplitRejectsRowsAboveLimit();
+        testGridSplitRejectsTooManyTiles();
+        testGridSplitRejectsSmallSource();
+        testGridSplitRejectsNonPositiveDimensions();
+        System.out.println("CORE_TESTS: " + passed + "/37 passed");
     }
     private static void check(boolean condition, String name) {
         if (!condition) throw new AssertionError(name);
@@ -209,6 +219,73 @@ public final class CoreSelfTest {
                     StitchLayout.Direction.VERTICAL, 0, 100, 1000, 1000L);
         } catch (IllegalArgumentException expected) { rejected = true; }
         check(rejected, "stitch rejects impossible output dimensions");
+    }
+
+
+    private static void testGridSplitTwoByTwo() {
+        GridSplitLayout.Plan plan = GridSplitLayout.create(100, 80, 2, 2);
+        GridSplitLayout.Tile first = plan.tiles.get(0);
+        GridSplitLayout.Tile last = plan.tiles.get(3);
+        check(plan.tileCount() == 4 && first.width == 50 && first.height == 40
+                && last.left == 50 && last.top == 40,
+                "2x2 grid creates four equal tiles");
+    }
+    private static void testGridSplitRemainderCoverage() {
+        GridSplitLayout.Plan plan = GridSplitLayout.create(10, 8, 3, 3);
+        GridSplitLayout.Tile first = plan.tiles.get(0);
+        GridSplitLayout.Tile last = plan.tiles.get(8);
+        check(plan.tileCount() == 9 && plan.totalPixels() == 80
+                && first.left == 0 && first.top == 0
+                && last.right() == 10 && last.bottom() == 8
+                && plan.tiles.get(2).width == 4 && plan.tiles.get(6).height == 3,
+                "3x3 grid distributes remainder pixels without gaps");
+    }
+    private static void testGridSplitFourByFour() {
+        GridSplitLayout.Plan plan = GridSplitLayout.create(4096, 2048, 4, 4);
+        check(plan.tileCount() == 16 && plan.tiles.get(0).width == 1024
+                && plan.tiles.get(0).height == 512,
+                "4x4 grid creates sixteen equal tiles");
+    }
+    private static void testGridSplitCustomGrid() {
+        GridSplitLayout.Plan plan = GridSplitLayout.create(31, 53, 5, 3);
+        check(plan.tileCount() == 15 && plan.totalPixels() == 31L * 53L
+                && plan.rows == 5 && plan.columns == 3,
+                "custom 5x3 grid covers the full image");
+    }
+    private static void testGridSplitMaximumTileCount() {
+        GridSplitLayout.Plan plan = GridSplitLayout.create(100, 100, 8, 8);
+        check(plan.tileCount() == 64 && plan.totalPixels() == 10_000L,
+                "grid accepts the 64-tile safety boundary");
+    }
+    private static void testGridSplitRejectsInvalidRows() {
+        boolean rejected = false;
+        try { GridSplitLayout.create(100, 100, 1, 3); }
+        catch (IllegalArgumentException expected) { rejected = true; }
+        check(rejected, "grid rejects fewer than two rows");
+    }
+    private static void testGridSplitRejectsRowsAboveLimit() {
+        boolean rejected = false;
+        try { GridSplitLayout.create(100, 100, 11, 2); }
+        catch (IllegalArgumentException expected) { rejected = true; }
+        check(rejected, "grid rejects more than ten rows");
+    }
+    private static void testGridSplitRejectsTooManyTiles() {
+        boolean rejected = false;
+        try { GridSplitLayout.create(100, 100, 9, 8); }
+        catch (IllegalArgumentException expected) { rejected = true; }
+        check(rejected, "grid rejects more than 64 tiles");
+    }
+    private static void testGridSplitRejectsSmallSource() {
+        boolean rejected = false;
+        try { GridSplitLayout.create(1, 100, 2, 2); }
+        catch (IllegalArgumentException expected) { rejected = true; }
+        check(rejected, "grid rejects images smaller than selected grid");
+    }
+    private static void testGridSplitRejectsNonPositiveDimensions() {
+        boolean rejected = false;
+        try { GridSplitLayout.create(0, 100, 2, 2); }
+        catch (IllegalArgumentException expected) { rejected = true; }
+        check(rejected, "grid rejects non-positive image dimensions");
     }
 
 }

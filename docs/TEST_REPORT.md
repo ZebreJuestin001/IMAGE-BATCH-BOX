@@ -124,3 +124,18 @@ Built commit: `ca529057174a794c98b2ad279f11868d425489be`.
 
 CI run: https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49429276528
 Built commit: `9e76d669f6debbbb381573c5b5ff9dd201dab6f3`.
+
+
+## Phase 1.6 — Grid & Photo Split Studio (2026-12-15)
+
+| Check | Result |
+|---|---|
+| 2×2 / 3×3 / 4×4 geometry | Pending CI |
+| Non-divisible dimensions and remainder coverage | Pending CI |
+| Custom grid and 64-tile limit | Pending CI |
+| Invalid dimensions / rows / tile count | Pending CI |
+| Dependency-free Java core tests | Pending CI |
+| Project/privacy static checks | Pending CI |
+| Android Kotlin/Compose build and APK | Pending CI |
+| PNG MediaStore round-trip / ZIP entry verification on device | NOT RUN |
+| Physical-device visual and memory QA | NOT RUN |

@@ -26,6 +26,9 @@ required = [
     'app/src/main/java/com/imagebatchbox/app/processing/LongImageStitcher.kt',
     'app/src/main/java/com/imagebatchbox/app/processing/LongImageStitchDialog.kt',
     'core/src/main/java/com/imagebatchbox/core/StitchLayout.java',
+    'core/src/main/java/com/imagebatchbox/core/GridSplitLayout.java',
+    'app/src/main/java/com/imagebatchbox/app/processing/GridPhotoSplitEngine.kt',
+    'app/src/main/java/com/imagebatchbox/app/processing/GridPhotoSplitDialog.kt',
     '.github/workflows/android-build.yml',
 ]
 missing = [name for name in required if not (root / name).is_file()]
@@ -38,8 +41,8 @@ checks = {
     'compileSdk 35': bool(re.search(r'compileSdk\s*=\s*35', app_gradle)),
     'minSdk 29 or newer': bool(re.search(r'minSdk\s*=\s*(2[9]|[3-9][0-9])', app_gradle)),
     'targetSdk 35': bool(re.search(r'targetSdk\s*=\s*35', app_gradle)),
-    'versionCode 6': bool(re.search(r'versionCode\s*=\s*6', app_gradle)),
-    'versionName 1.0.5-phase1.5': '1.0.5-phase1.5' in app_gradle,
+    'versionCode 7': bool(re.search(r'versionCode\s*=\s*7', app_gradle)),
+    'versionName 1.0.6-phase1.6': '1.0.6-phase1.6' in app_gradle,
     'activity-ktx declared explicitly': 'androidx.activity:activity-ktx:1.9.3' in app_gradle,
     'Android Gradle Plugin 8.7.3': '8.7.3' in root_gradle,
     'Gradle wrapper distribution 8.9': 'gradle-8.9-' in wrapper_props,
@@ -50,6 +53,9 @@ checks = {
     'batch enhancement controls are present': '专业图像增强' in (root / 'app/src/main/java/com/imagebatchbox/app/MainActivity.kt').read_text(),
     'long-image stitch engine uses bounded layout': 'StitchLayout.create(' in (root / 'app/src/main/java/com/imagebatchbox/app/processing/LongImageStitcher.kt').read_text(),
     'long-image stitch UI is wired': 'LongImageStitchDialog(' in (root / 'app/src/main/java/com/imagebatchbox/app/MainActivity.kt').read_text(),
+    'grid split engine uses exact geometry': 'GridSplitLayout.create(' in (root / 'app/src/main/java/com/imagebatchbox/app/processing/GridPhotoSplitEngine.kt').read_text(),
+    'grid split UI is wired': 'GridPhotoSplitDialog(' in (root / 'app/src/main/java/com/imagebatchbox/app/MainActivity.kt').read_text(),
+    'grid split ZIP export is present': 'ZipOutputStream' in (root / 'app/src/main/java/com/imagebatchbox/app/processing/GridPhotoSplitEngine.kt').read_text(),
 }
 failed = [name for name, ok in checks.items() if not ok]
 for name, ok in checks.items():
