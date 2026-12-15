@@ -68,3 +68,12 @@
 - Batch enhancement options are global for selected images and serialized in the existing AtomicFile snapshot. A selected watermark URI is persisted or staged in app-private storage before use.
 - Editor preview runs the same enhancement and watermark pipeline on a sampled image. It is a visual preview, not a pixel-identical guarantee for the final full-resolution encode.
 - Export order places opaque redaction after watermark compositing so a watermark cannot cover a privacy mask.
+
+
+## Phase 1.5 — Long image stitching
+
+- The UI accepts 2–30 SAF image URIs and allows explicit ordering, vertical/horizontal direction, spacing and a solid background.
+- Source bounds and EXIF orientation are read before allocation. The Android-independent `StitchLayout` computes aligned destination rectangles while respecting a device-derived pixel budget, a cross-axis cap and a maximum long side.
+- `LongImageStitcher` allocates one output bitmap and decodes each source sequentially with `inSampleSize`; each source is orientation-corrected, drawn, and recycled before the next is decoded.
+- Output is a new JPEG MediaStore item under `Pictures/ImageBatchBox/Composed`. It is written with `IS_PENDING=1`, reopened to verify dimensions, then published. A failed write is deleted.
+- The source images are never modified. The output is JPEG and does not preserve source EXIF metadata. If the output would exceed safe dimensions or memory, the engine rejects it with an actionable error rather than attempting an unbounded allocation.

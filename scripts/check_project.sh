@@ -23,6 +23,9 @@ required = [
     'core/src/main/java/com/imagebatchbox/core/PixelMath.java',
     'app/src/main/java/com/imagebatchbox/app/processing/ImageTransform.kt',
     'app/src/main/java/com/imagebatchbox/app/processing/ImageEnhancement.kt',
+    'app/src/main/java/com/imagebatchbox/app/processing/LongImageStitcher.kt',
+    'app/src/main/java/com/imagebatchbox/app/processing/LongImageStitchDialog.kt',
+    'core/src/main/java/com/imagebatchbox/core/StitchLayout.java',
     '.github/workflows/android-build.yml',
 ]
 missing = [name for name in required if not (root / name).is_file()]
@@ -36,7 +39,7 @@ checks = {
     'minSdk 29 or newer': bool(re.search(r'minSdk\s*=\s*(2[9]|[3-9][0-9])', app_gradle)),
     'targetSdk 35': bool(re.search(r'targetSdk\s*=\s*35', app_gradle)),
     'versionCode 5': bool(re.search(r'versionCode\s*=\s*5', app_gradle)),
-    'versionName 1.0.4-phase1.4': '1.0.4-phase1.4' in app_gradle,
+    'versionName 1.0.5-phase1.5': '1.0.5-phase1.5' in app_gradle,
     'activity-ktx declared explicitly': 'androidx.activity:activity-ktx:1.9.3' in app_gradle,
     'Android Gradle Plugin 8.7.3': '8.7.3' in root_gradle,
     'Gradle wrapper distribution 8.9': 'gradle-8.9-' in wrapper_props,
@@ -45,6 +48,8 @@ checks = {
     'enhancement engine is wired into export': 'ImageEnhancementEngine.apply(' in (root / 'app/src/main/java/com/imagebatchbox/app/processing/ImageProcessor.kt').read_text(),
     'watermark engine is wired into export': 'applyWatermark(context' in (root / 'app/src/main/java/com/imagebatchbox/app/processing/ImageProcessor.kt').read_text(),
     'batch enhancement controls are present': '专业图像增强' in (root / 'app/src/main/java/com/imagebatchbox/app/MainActivity.kt').read_text(),
+    'long-image stitch engine uses bounded layout': 'StitchLayout.create(' in (root / 'app/src/main/java/com/imagebatchbox/app/processing/LongImageStitcher.kt').read_text(),
+    'long-image stitch UI is wired': 'LongImageStitchDialog(' in (root / 'app/src/main/java/com/imagebatchbox/app/MainActivity.kt').read_text(),
 }
 failed = [name for name, ok in checks.items() if not ok]
 for name, ok in checks.items():

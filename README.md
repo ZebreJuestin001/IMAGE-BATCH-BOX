@@ -1,4 +1,4 @@
-# IMAGE BATCH BOX V1.0.4 — Phase 1.4
+# IMAGE BATCH BOX V1.0.5 — Phase 1.5
 
 本仓库是 Android 本地图片批量处理箱的 Phase 1 源码项目。当前交付重点是可审查的 Kotlin/Compose 应用源码、可独立运行的 Java 核心模块和测试脚本。
 
@@ -19,6 +19,8 @@
 - 批量图像增强：亮度、对比度、饱和度、色温、黑白/棕褐/复古/冷调/暖调滤镜、锐化和降噪。
 - 水印：文字水印、透明 PNG 等图片水印、透明度与尺寸控制、平铺模式；水印资源通过用户选择的 URI 读取并保存在本地会话。
 - 增强参数统一应用于所有选中图片；编辑器提供当前参数与水印的缩略预览，并支持参数撤销、重置和保存。
+- 长图拼接工作站：2–30 张图片，支持纵向/横向拼接、顺序调整、间距与背景色设置，结果保存到独立 MediaStore 目录并可分享。
+- 拼接时按 EXIF 方向校正，逐张采样解码；根据设备堆内存限制输出像素总量、宽度和最长边，避免同时加载全部原图。
 - 批量文件名模板：`{name}`、`{index}`、`{date}`、`{width}`、`{height}`、`{format}`、`{hash8}`。
 - Room 本地任务历史；单文件失败隔离，继续处理队列中的其他文件。
 - 最近处理结果通过 Android 系统 Sharesheet 分享。
@@ -30,7 +32,7 @@
 - 自动透视纠偏、曲线/HSL、局部蒙版、专业色彩管理：后续增强阶段；当前提供基础全局色调与滤镜参数。
 - HEIC、AVIF、RAW、GIF 帧编辑、16-bit、ICC 专业色彩管理：后续格式引擎阶段。
 - 相似图 pHash 分组：当前仅做 SHA-256 完全相同检测。
-- 目录后台监听、自动分类、证件照规格库、背景抠图和替换：增强阶段。
+- 九宫格、证件照规格库、背景抠图和替换：后续 Phase 1.6 / 1.7。
 - 后台无界持续执行：当前恢复机制在应用重新打开后由用户点击恢复，不承诺应用被系统结束后仍在后台自动运行；后续可在验证 WorkManager 后增加可控后台执行。
 - 原子快照与 MediaStore 写入不是跨存储事务。若应用恰好在图片写出成功、快照尚未记录成功状态的极短窗口被强制终止，恢复时可能重复生成一张副本；原图不会受影响。
 - 全局拦截其他应用分享：Android 普通应用不能保证拦截所有应用的外发分享。本项目仅接收系统分享意图，并提供本应用处理结果的分享入口；本阶段只复查已知 EXIF 字段，图像画面敏感信息仍需人工检查。
@@ -53,10 +55,10 @@ ImageBatchBox/
 │   └── src/main/java/com/imagebatchbox/app/
 │       ├── MainActivity.kt      # 导入、参数、队列、手动打码、分享
 │       ├── data/                # Room 任务记录
-│       ├── processing/          # Bitmap处理、EXIF、打码、MediaStore导出
+│       ├── processing/          # Bitmap处理、EXIF、打码、MediaStore导出、长图拼接
 │       └── ui/                  # ViewModel与UI状态
 ├── core/                        # 不依赖Android的Java核心逻辑
-│   └── src/main/java/...        # 命名模板、SHA-256、任务状态机
+│   └── src/main/java/...        # 命名模板、SHA-256、任务状态机、拼接几何与内存边界
 ├── docs/                        # 架构与测试报告
 ├── .github/workflows/           # GitHub-hosted Android build workflow
 └── scripts/                     # 核心测试、静态检查与Android构建脚本
@@ -91,9 +93,16 @@ app/build/outputs/apk/debug/app-debug.apk
 
 也可以用 Android Studio 打开项目根目录，等待 Gradle Sync 完成后运行 `app` 配置。
 
-## 6. Phase 1.4 构建与验证
+## 6. Phase 1.5 构建与验证
 
-- 应用版本：`1.0.4-phase1.4`，`versionCode 5`，`minSdk 29`，`targetSdk 35`，`compileSdk 35`。
+- 应用版本：`1.0.5-phase1.5`，`versionCode 6`，`minSdk 29`，`targetSdk 35`，`compileSdk 35`。
+- 新增长图拼接工作站：支持 2–30 张图片、纵向/横向拼接、顺序调整、0–80px 间距及白/深灰/浅灰背景。
+- 拼接引擎读取 EXIF 方向与源图尺寸，先计算统一宽度/高度布局，再根据设备堆大小限制输出像素预算和最长边。
+- 图片逐张解码、校正方向并绘制到单一输出画布；不把全部原图同时载入内存。
+- 输出使用 MediaStore `IS_PENDING` 写入 `Pictures/ImageBatchBox/Composed`，重新读取尺寸验证后才公开文件；失败时删除未完成项目。
+- 拼接结果可通过 Android Sharesheet 分享；源图片不修改。
+- Java 核心模块新增拼接布局几何测试；Phase 1.4 的色调、滤镜、水印与逐行锐化/降噪能力继续保留。
+- 普通批处理导出顺序：EXIF方向纠正 → 用户旋转/翻转 → 色调/滤镜/锐化/降噪 → 水印 → 不透明打码 → 裁剪 → 限制最长边 → 编码 → MediaStore 新副本 → 可读性及 EXIF 字段复查。
 - 新增全局亮度、对比度、饱和度、色温，黑白/棕褐/复古/冷调/暖调滤镜，锐化与降噪。
 - 新增文字水印、图片水印、透明度/尺寸调节和平铺模式；用户选定的水印图片保存在应用私有目录或持久 URI 中。
 - 全部增强参数作为批处理选项统一应用于所有选中图片，并随本地 AtomicFile 会话快照恢复。
@@ -106,14 +115,15 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ## 7. 当前测试结果
 
-- Java 核心模块：20/20 通过，覆盖命名模板、SHA-256、任务状态、恢复策略、内存预算、裁剪几何、像素色调、滤镜、色温、饱和度、透明度与参数边界。
+- Java 核心模块：27/27 通过，新增纵向/横向拼接几何、间距、输出像素预算、最长边限制及非法输入拒绝测试。
 - 项目与隐私静态检查：通过；Manifest 不声明 `INTERNET` 或 `MANAGE_EXTERNAL_STORAGE`。
-- Android Kotlin/Compose Debug APK：GitHub Actions run 49426165037 构建成功；20/20 Java 核心测试通过。
+- Android Kotlin/Compose Debug APK：以 Phase 1.5 GitHub Actions 实际构建结果为准；未完成的云端/真机测试不标记为通过。
 - APK 构建成功不等于真机功能验收；未执行的设备测试不标记为通过。
 
 ## 8. 后续开发路线
 
-- Phase 1.5：长图拼接、九宫格、证件照规格与背景处理；复杂抠图仅在可选本地模型可用时启用。
+- Phase 1.6：九宫格与照片分割。
+- Phase 1.7：证件照规格库与纯色背景替换；复杂抠图仅在可选本地模型可用时启用。
 - Phase 2：本地 OCR/视觉隐私辅助，覆盖人脸、车牌、证件号、二维码及截图文本；所有自动检测提供人工复核，不静默删除或自动发送。
 - Phase 3：目录规则、自动分类、可控监听、处理队列恢复、预览与回滚。
 - Phase 4：HEIC/AVIF/RAW/GIF、ICC/DPI/透明背景及更专业的色彩管理。

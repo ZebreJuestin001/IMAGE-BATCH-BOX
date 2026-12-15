@@ -79,6 +79,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.imagebatchbox.app.processing.ImageCrop
 import com.imagebatchbox.app.processing.ImageEnhancement
+import com.imagebatchbox.app.processing.LongImageStitchDialog
+import com.imagebatchbox.app.processing.LongImageStitcher
 import com.imagebatchbox.app.processing.ImageEnhancementEngine
 import com.imagebatchbox.app.processing.ImageFilter
 import com.imagebatchbox.app.processing.ImageTransform
@@ -177,6 +179,15 @@ private fun ImageBatchBoxScreen(viewModel: ImageBatchViewModel, onShareOutputs: 
     val watermarkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.setWatermarkImage(uri)
     }
+    var stitchUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var showStitchStudio by remember { mutableStateOf(false) }
+    val stitchPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        uris.forEach { uri ->
+            try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            catch (_: Exception) { /* Some document providers grant temporary access only. */ }
+        }
+        stitchUris = (stitchUris + uris).distinct().take(30)
+    }
 
     var quality by remember { mutableStateOf(0.85f) }
     var maxDimension by remember { mutableStateOf("2048") }
@@ -233,7 +244,7 @@ private fun ImageBatchBoxScreen(viewModel: ImageBatchViewModel, onShareOutputs: 
             TopAppBar(title = {
                 Column {
                     Text("IMAGE BATCH BOX", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                    Text("本地图片批量处理箱 · Phase 1.4", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("本地图片批量处理箱 · Phase 1.5", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             })
         }
@@ -261,6 +272,22 @@ private fun ImageBatchBoxScreen(viewModel: ImageBatchViewModel, onShareOutputs: 
                     Text(if (state.isScanning) "扫描中…" else "查找重复")
                 }
             }
+            Card {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("长图拼接工作站", fontWeight = FontWeight.SemiBold)
+                        Text("纵向 / 横向拼接 · 自动处理尺寸与内存限制", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    OutlinedButton(onClick = { showStitchStudio = true }, enabled = !state.isProcessing && !state.isRestoring) {
+                        Text("打开")
+                    }
+                }
+            }
+
             if (state.canResume && !state.isProcessing) {
                 OutlinedButton(onClick = { viewModel.resumeInterrupted() }, modifier = Modifier.fillMaxWidth()) {
                     Text("继续未完成队列（跳过已完成图片）")
@@ -467,6 +494,29 @@ private fun ImageBatchBoxScreen(viewModel: ImageBatchViewModel, onShareOutputs: 
             }
             Spacer(Modifier.height(4.dp))
         }
+    }
+
+    if (showStitchStudio) {
+        LongImageStitchDialog(
+            uris = stitchUris,
+            onPick = { stitchPicker.launch(arrayOf("image/*")) },
+            onRemove = { index -> stitchUris = stitchUris.filterIndexed { itemIndex, _ -> itemIndex != index } },
+            onMove = { from, to ->
+                if (from in stitchUris.indices && to in stitchUris.indices) {
+                    val reordered = stitchUris.toMutableList()
+                    val item = reordered.removeAt(from)
+                    reordered.add(to, item)
+                    stitchUris = reordered
+                }
+            },
+            onDismiss = { showStitchStudio = false },
+            onStitch = { direction, spacing, background ->
+                withContext(Dispatchers.IO) {
+                    LongImageStitcher.stitchAndSave(context, stitchUris, direction, spacing, background)
+                }
+            },
+            onShare = { uri -> onShareOutputs(listOf(uri)) }
+        )
     }
 
     editing?.let { item ->

@@ -103,3 +103,19 @@ The missing `java.util.Locale` import in `MainActivity.kt` was fixed. The app ve
 CI reference: https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49426165037
 
 Built commit: `ca529057174a794c98b2ad279f11868d425489be`.
+
+
+## Phase 1.5 — Long image stitching checks (2026-12-15)
+
+| Check | Result |
+|---|---|
+| Vertical layout / common width / aspect ratio | PASS in local dependency-free Java tests |
+| Horizontal layout / common height / aspect ratio | PASS in local dependency-free Java tests |
+| Spacing geometry | PASS in local dependency-free Java tests |
+| Output pixel budget | PASS in local dependency-free Java tests |
+| Maximum long-side guard | PASS in local dependency-free Java tests |
+| Invalid image count / impossible aspect ratio | PASS in local dependency-free Java tests |
+| Dependency-free Java core tests | 27/27 PASS locally |
+| Project/privacy static checks | PASS locally; CI confirmation pending |
+| Android Kotlin/Compose build and APK | Pending CI |
+| Physical-device picker, MediaStore and visual QA | NOT RUN |

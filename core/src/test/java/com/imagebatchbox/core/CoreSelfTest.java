@@ -28,7 +28,14 @@ public final class CoreSelfTest {
         testBrightnessClamping();
         testAdjustmentClamping();
         testAlphaPreservation();
-        System.out.println("CORE_TESTS: " + passed + "/20 passed");
+        testVerticalStitchLayout();
+        testHorizontalStitchLayout();
+        testStitchSpacing();
+        testStitchPixelBudget();
+        testStitchLongSideLimit();
+        testStitchRejectsInvalidCount();
+        testStitchRejectsImpossibleAspectRatio();
+        System.out.println("CORE_TESTS: " + passed + "/27 passed");
     }
     private static void check(boolean condition, String name) {
         if (!condition) throw new AssertionError(name);
@@ -147,4 +154,61 @@ public final class CoreSelfTest {
         int result = PixelMath.adjustArgb(0x7f336699, 10, 20, 30, 40, "WARM");
         check(((result >>> 24) & 0xff) == 0x7f, "pixel adjustment preserves alpha");
     }
+
+    private static void testVerticalStitchLayout() {
+        StitchLayout.Plan plan = StitchLayout.create(
+                java.util.List.of(new StitchLayout.Size(100, 200), new StitchLayout.Size(200, 100)),
+                StitchLayout.Direction.VERTICAL, 0, 200, 2000, 1_000_000L);
+        check(plan.width == 200 && plan.height == 500
+                && plan.destinations.get(0).height == 400
+                && plan.destinations.get(1).height == 100,
+                "vertical stitch aligns widths and preserves aspect ratios");
+    }
+    private static void testHorizontalStitchLayout() {
+        StitchLayout.Plan plan = StitchLayout.create(
+                java.util.List.of(new StitchLayout.Size(200, 100), new StitchLayout.Size(100, 200)),
+                StitchLayout.Direction.HORIZONTAL, 0, 200, 2000, 1_000_000L);
+        check(plan.height == 200 && plan.width == 500
+                && plan.destinations.get(0).width == 400
+                && plan.destinations.get(1).width == 100,
+                "horizontal stitch aligns heights and preserves aspect ratios");
+    }
+    private static void testStitchSpacing() {
+        StitchLayout.Plan plan = StitchLayout.create(
+                java.util.List.of(new StitchLayout.Size(100, 100), new StitchLayout.Size(100, 100)),
+                StitchLayout.Direction.VERTICAL, 12, 100, 1000, 100_000L);
+        check(plan.width == 100 && plan.height == 212 && plan.gap == 12
+                && plan.destinations.get(1).top == 112,
+                "stitch spacing is included in output geometry");
+    }
+    private static void testStitchPixelBudget() {
+        StitchLayout.Plan plan = StitchLayout.create(
+                java.util.List.of(new StitchLayout.Size(4000, 8000), new StitchLayout.Size(4000, 8000)),
+                StitchLayout.Direction.VERTICAL, 20, 4000, 20_000, 4_000_000L);
+        check(plan.pixelCount() <= 4_000_000L && plan.width <= 4000,
+                "stitch output obeys pixel memory budget");
+    }
+    private static void testStitchLongSideLimit() {
+        StitchLayout.Plan plan = StitchLayout.create(
+                java.util.List.of(new StitchLayout.Size(1000, 9000), new StitchLayout.Size(1000, 9000)),
+                StitchLayout.Direction.VERTICAL, 0, 1000, 5000, 10_000_000L);
+        check(plan.height <= 5000, "stitch output obeys maximum long-side limit");
+    }
+    private static void testStitchRejectsInvalidCount() {
+        boolean rejected = false;
+        try {
+            StitchLayout.create(java.util.List.of(new StitchLayout.Size(10, 10)),
+                    StitchLayout.Direction.VERTICAL, 0, 100, 100, 10_000L);
+        } catch (IllegalArgumentException expected) { rejected = true; }
+        check(rejected, "stitch requires at least two images");
+    }
+    private static void testStitchRejectsImpossibleAspectRatio() {
+        boolean rejected = false;
+        try {
+            StitchLayout.create(java.util.List.of(new StitchLayout.Size(1, 100_000), new StitchLayout.Size(1, 100_000)),
+                    StitchLayout.Direction.VERTICAL, 0, 100, 1000, 1000L);
+        } catch (IllegalArgumentException expected) { rejected = true; }
+        check(rejected, "stitch rejects impossible output dimensions");
+    }
+
 }
