@@ -29,6 +29,10 @@ required = [
     'core/src/main/java/com/imagebatchbox/core/GridSplitLayout.java',
     'app/src/main/java/com/imagebatchbox/app/processing/GridPhotoSplitEngine.kt',
     'app/src/main/java/com/imagebatchbox/app/processing/GridPhotoSplitDialog.kt',
+    'core/src/main/java/com/imagebatchbox/core/IdPhotoSpec.java',
+    'app/src/main/java/com/imagebatchbox/app/processing/IdPhotoStudioEngine.kt',
+    'app/src/main/java/com/imagebatchbox/app/processing/IdPhotoStudioDialog.kt',
+    'docs/CHANGELOG_PHASE1_7.md',
     '.github/workflows/android-build.yml',
 ]
 missing = [name for name in required if not (root / name).is_file()]
@@ -42,7 +46,7 @@ checks = {
     'minSdk 29 or newer': bool(re.search(r'minSdk\s*=\s*(2[9]|[3-9][0-9])', app_gradle)),
     'targetSdk 35': bool(re.search(r'targetSdk\s*=\s*35', app_gradle)),
     'versionCode 8': bool(re.search(r'versionCode\s*=\s*8', app_gradle)),
-    'versionName 1.0.6-phase1.6': '1.0.6-phase1.6' in app_gradle,
+    'versionName 1.0.7-phase1.7': '1.0.7-phase1.7' in app_gradle,
     'activity-ktx declared explicitly': 'androidx.activity:activity-ktx:1.9.3' in app_gradle,
     'Android Gradle Plugin 8.7.3': '8.7.3' in root_gradle,
     'Gradle wrapper distribution 8.9': 'gradle-8.9-' in wrapper_props,
@@ -56,6 +60,11 @@ checks = {
     'grid split engine uses exact geometry': 'GridSplitLayout.create(' in (root / 'app/src/main/java/com/imagebatchbox/app/processing/GridPhotoSplitEngine.kt').read_text(),
     'grid split UI is wired': 'GridPhotoSplitDialog(' in (root / 'app/src/main/java/com/imagebatchbox/app/MainActivity.kt').read_text(),
     'grid split ZIP export is present': 'ZipOutputStream' in (root / 'app/src/main/java/com/imagebatchbox/app/processing/GridPhotoSplitEngine.kt').read_text(),
+    'ID photo physical-size geometry is used': 'IdPhotoSpec.toPixels(' in (root / 'app/src/main/java/com/imagebatchbox/app/processing/IdPhotoStudioEngine.kt').read_text(),
+    'ID photo crop geometry is used': 'IdPhotoSpec.crop(' in (root / 'app/src/main/java/com/imagebatchbox/app/processing/IdPhotoStudioEngine.kt').read_text(),
+    'ID photo dialog is wired': 'IdPhotoStudioDialog(' in (root / 'app/src/main/java/com/imagebatchbox/app/MainActivity.kt').read_text(),
+    'ID photo DPI is written and verified': 'JfifDpiOutputStream' in (root / 'app/src/main/java/com/imagebatchbox/app/processing/IdPhotoStudioEngine.kt').read_text() and 'densityX != expectedDpi' in (root / 'app/src/main/java/com/imagebatchbox/app/processing/IdPhotoStudioEngine.kt').read_text(),
+    'ID photo multi-export ZIP is verified': 'verifyZip(resolver, zipUri, outputs.size)' in (root / 'app/src/main/java/com/imagebatchbox/app/processing/IdPhotoStudioEngine.kt').read_text(),
 }
 failed = [name for name, ok in checks.items() if not ok]
 for name, ok in checks.items():
