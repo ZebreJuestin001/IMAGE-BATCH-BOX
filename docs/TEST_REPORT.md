@@ -130,12 +130,19 @@ Built commit: `9e76d669f6debbbb381573c5b5ff9dd201dab6f3`.
 
 | Check | Result |
 |---|---|
-| 2×2 / 3×3 / 4×4 geometry | Pending CI |
-| Non-divisible dimensions and remainder coverage | Pending CI |
-| Custom grid and 64-tile limit | Pending CI |
-| Invalid dimensions / rows / tile count | Pending CI |
-| Dependency-free Java core tests | Pending CI |
-| Project/privacy static checks | Pending CI |
-| Android Kotlin/Compose build and APK | Pending CI |
+| 2×2 / 3×3 / 4×4 geometry | PASS |
+| Non-divisible dimensions and remainder coverage | PASS |
+| Custom grid and 64-tile limit | PASS |
+| Invalid dimensions / rows / tile count | PASS |
+| Dependency-free Java core tests | 37/37 PASS |
+| Project/privacy static checks | PASS, 18 checks plus manifest and permissions |
+| Android Kotlin/Compose build and APK | PASS, GitHub Actions run 49452109111 |
+| APK assembly and source ZIP packaging | PASS |
 | PNG MediaStore round-trip / ZIP entry verification on device | NOT RUN |
 | Physical-device visual and memory QA | NOT RUN |
+
+CI reference: https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49452109111
+
+Built commit: 98efebc5c5122ab2004978212385a64f2315ed74.
+
+The CI workflow log records CORE_TESTS: 37/37 passed. The build step initially exposed an unresolved Compose matchParentSize import; the import was replaced with fillMaxSize and the subsequent Android build passed. The earlier failed run is retained as a development record, not counted as a successful build.

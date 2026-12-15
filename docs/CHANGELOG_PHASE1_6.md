@@ -24,4 +24,6 @@ Date: 2026-12-15
 ## Tests
 
 - Dependency-free Java geometry tests expanded from 27 to 37 cases.
-- CI result and artifact checksums to be added after the Phase 1.6 workflow completes.
+- GitHub Actions run 49452109111: SUCCESS; 37/37 core tests, 18 static checks and Android Debug APK build passed.
+- APK assembly and complete source ZIP packaging passed; source archive includes Gradle Wrapper.
+- Device-level SAF, MediaStore, ZIP extraction and visual QA remain NOT RUN.

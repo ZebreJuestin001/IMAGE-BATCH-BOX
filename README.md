@@ -114,7 +114,7 @@ app/build/outputs/apk/debug/app-debug.apk
 - 图像增强采用逐行像素运算；锐化/降噪采用三行环形缓冲区，避免额外分配整图像素数组。
 - 导出顺序：EXIF方向纠正 → 用户旋转/翻转 → 色调/滤镜/锐化/降噪 → 水印 → 不透明打码 → 裁剪 → 限制最长边 → 编码 → MediaStore 新副本 → 可读性及 EXIF 字段复查。
 - GitHub Actions 执行 Java 核心测试、隐私静态检查和 Android Debug APK 构建；成功后上传 APK、SHA-256、完整源码 ZIP（含 Gradle Wrapper）和构建报告。
-- 当前 CI / APK / 源码 ZIP 记录可从 [GitHub Actions](https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions) 查看。
+- Phase 1.6 CI / APK / 源码 ZIP 记录：[GitHub Actions run 49452109111](https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49452109111)。
 - 尚未执行实体 Android 设备验收；图片水印 URI 授权、第三方文件管理器分享、MediaStore、大图内存、PNG/ZIP 读取及滤镜视觉质量仍需真机验证。
 
 
@@ -131,9 +131,9 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ## 7. 当前测试结果
 
-- Java 核心模块：27/27 通过，新增纵向/横向拼接几何、间距、输出像素预算、最长边限制及非法输入拒绝测试。
-- 项目与隐私静态检查：通过；Manifest 不声明 `INTERNET` 或 `MANAGE_EXTERNAL_STORAGE`。
-- Android Kotlin/Compose Debug APK：GitHub Actions run 49429276528 构建成功；APK 约 25 MB，完整源码 ZIP 约 120 KB。
+- Java 核心模块：37/37 通过，包含网格预设、自定义网格、余数覆盖、64 片边界及非法输入测试。
+- 项目与隐私静态检查：18 项检查通过；Manifest 不声明 `INTERNET` 或 `MANAGE_EXTERNAL_STORAGE`。
+- Android Kotlin/Compose Debug APK：GitHub Actions run 49452109111 构建成功；APK 约 25 MB，完整源码 ZIP 约 134 KB，包含 Gradle Wrapper。
 - APK 构建成功不等于真机功能验收；未执行的设备测试不标记为通过。
 
 ## 8. 后续开发路线
