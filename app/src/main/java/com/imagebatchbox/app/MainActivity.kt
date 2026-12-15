@@ -215,6 +215,18 @@ private fun ImageBatchBoxScreen(viewModel: ImageBatchViewModel, onShareOutputs: 
         sliderEditing = false
         viewModel.updateBatchOptions(batchOptions, persist = true)
     }
+    fun currentBatchOptions(): ProcessOptions {
+        val dimension = maxDimension.toIntOrNull()?.coerceIn(320, 4096) ?: 2048
+        val kb = targetKb.toLongOrNull()?.coerceAtLeast(0) ?: 0
+        return batchOptions.copy(
+            quality = (quality * 100).roundToInt(),
+            maxDimension = dimension,
+            targetBytes = kb * 1024L,
+            format = format,
+            nameTemplate = template.ifBlank { "{name}_processed_{index}" },
+            stripMetadata = true
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -409,23 +421,13 @@ private fun ImageBatchBoxScreen(viewModel: ImageBatchViewModel, onShareOutputs: 
                             modifier = Modifier.weight(1f)
                         ) { Text("重置增强与水印") }
                         OutlinedButton(
-                            onClick = { viewModel.updateBatchOptions(batchOptions, persist = true) },
+                            onClick = { viewModel.updateBatchOptions(currentBatchOptions(), persist = true) },
                             modifier = Modifier.weight(1f)
                         ) { Text("保存参数") }
                     }
                     Button(
                         onClick = {
-                            val dimension = maxDimension.toIntOrNull()?.coerceIn(320, 4096) ?: 2048
-                            val kb = targetKb.toLongOrNull()?.coerceAtLeast(0) ?: 0
-                            val options = batchOptions.copy(
-                                quality = (quality * 100).roundToInt(),
-                                maxDimension = dimension,
-                                targetBytes = kb * 1024L,
-                                format = format,
-                                nameTemplate = template.ifBlank { "{name}_processed_{index}" },
-                                stripMetadata = true
-                            )
-                            viewModel.processSelected(options)
+                            viewModel.processSelected(currentBatchOptions())
                         },
                         enabled = state.images.any { it.selected } && !state.isProcessing,
                         modifier = Modifier.fillMaxWidth()

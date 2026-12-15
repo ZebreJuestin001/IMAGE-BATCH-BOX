@@ -81,3 +81,17 @@ The missing `java.util.Locale` import in `MainActivity.kt` was fixed. The app ve
 | Emulator / physical-device installation | NOT RUN |
 | Crop/rotate/flip visual alignment on device | NOT RUN |
 | SAF / third-party share / MediaStore round-trip on device | NOT RUN |
+
+
+## Phase 1.4 follow-up checks (2026-12-15)
+
+| Check | Result |
+|---|---|
+| PixelMath identity / grayscale / sepia | PASS in dependency-free tests |
+| Temperature direction / saturation / brightness clamp | PASS in dependency-free tests |
+| Adjustment bounds / alpha preservation | PASS in dependency-free tests |
+| Dependency-free Java core tests | Pending CI |
+| Project/privacy static checks | Pending CI |
+| Kotlin/Compose Android build | Pending CI |
+| Debug APK and source ZIP | Pending CI |
+| Real-device image quality / watermark URI tests | NOT RUN |

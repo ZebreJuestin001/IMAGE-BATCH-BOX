@@ -8,12 +8,14 @@
 4. Stream SHA-256 over the source URI.
 5. Read EXIF orientation separately; decode a sampled bitmap to constrain memory.
 6. Apply EXIF orientation, then the user's per-image quarter-turn rotation and horizontal/vertical flips.
-7. Apply normalized opaque redaction rectangles in the editor's transformed coordinate space.
-8. Apply the normalized crop rectangle after redaction, then constrain the longest edge to the memory budget.
-9. Encode to JPEG / PNG / WebP. If a target size is set, lower lossy quality and then reduce dimensions in bounded steps.
-10. Create a unique MediaStore item under `Pictures/ImageBatchBox/Processed` using `IS_PENDING` while writing.
-11. Re-open the exported item to verify that it is decodable; inspect privacy-related EXIF tags when the format parser supports it.
-12. Mark the task `SUCCEEDED` or `FAILED`; one file's failure does not abort the remaining batch.
+7. Apply global tone adjustments and filter, then bounded row-buffer sharpening/denoising.
+8. Apply optional text/image watermark; watermark images are sampled to a bounded maximum edge before compositing.
+9. Apply normalized opaque redaction rectangles in the editor's transformed coordinate space so privacy masks cover any watermark.
+10. Apply the normalized crop rectangle after redaction, then constrain the longest edge to the memory budget.
+11. Encode to JPEG / PNG / WebP. If a target size is set, lower lossy quality and then reduce dimensions in bounded steps.
+12. Create a unique MediaStore item under `Pictures/ImageBatchBox/Processed` using `IS_PENDING` while writing.
+13. Re-open the exported item to verify that it is decodable; inspect privacy-related EXIF tags when the format parser supports it.
+14. Mark the task `SUCCEEDED` or `FAILED`; one file's failure does not abort the remaining batch.
 
 ## Memory policy
 
@@ -55,3 +57,14 @@
 - Per-image transforms are stored in the existing AtomicFile session snapshot. Missing transform fields in older version-1 snapshots default to identity, preserving backward compatibility.
 - The editor preview applies the same transform order as export. Existing redaction and crop rectangles are mapped when a rotate/flip action is selected so they continue to cover the same visual content.
 - Redaction is applied before crop; this preserves the coordinate space used by the editor and avoids accidentally shifting privacy masks.
+
+
+## Phase 1.4 enhancement pipeline
+
+- `ImageEnhancement` contains bounded integer controls for brightness, contrast, saturation, temperature, filter, sharpen and denoise.
+- `PixelMath` is Android-independent; channel transforms are deterministic and covered by dependency-free tests.
+- `ImageEnhancementEngine` processes tone adjustments one scanline at a time. Sharpening and denoising use a three-row ring buffer, avoiding a full-size intermediate pixel array.
+- `WatermarkOptions` supports text and a user-selected image URI, opacity, scale and tiled placement. Watermark overlays are decoded to a maximum 640px edge.
+- Batch enhancement options are global for selected images and serialized in the existing AtomicFile snapshot. A selected watermark URI is persisted or staged in app-private storage before use.
+- Editor preview runs the same enhancement and watermark pipeline on a sampled image. It is a visual preview, not a pixel-identical guarantee for the final full-resolution encode.
+- Export order places opaque redaction after watermark compositing so a watermark cannot cover a privacy mask.

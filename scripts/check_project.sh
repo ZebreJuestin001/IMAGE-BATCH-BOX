@@ -20,7 +20,9 @@ required = [
     'app/src/main/java/com/imagebatchbox/app/data/BatchSessionStore.kt',
     'core/src/main/java/com/imagebatchbox/core/Hashing.java',
     'core/src/main/java/com/imagebatchbox/core/TransformPolicy.java',
+    'core/src/main/java/com/imagebatchbox/core/PixelMath.java',
     'app/src/main/java/com/imagebatchbox/app/processing/ImageTransform.kt',
+    'app/src/main/java/com/imagebatchbox/app/processing/ImageEnhancement.kt',
     '.github/workflows/android-build.yml',
 ]
 missing = [name for name in required if not (root / name).is_file()]
@@ -38,6 +40,9 @@ checks = {
     'Gradle wrapper distribution 8.9': 'gradle-8.9-' in wrapper_props,
     'Locale import is present': 'import java.util.Locale' in (root / 'app/src/main/java/com/imagebatchbox/app/MainActivity.kt').read_text(),
     'image transform UI is wired': 'ImageTransform' in (root / 'app/src/main/java/com/imagebatchbox/app/MainActivity.kt').read_text(),
+    'enhancement engine is wired into export': 'ImageEnhancementEngine.apply(' in (root / 'app/src/main/java/com/imagebatchbox/app/processing/ImageProcessor.kt').read_text(),
+    'watermark engine is wired into export': 'applyWatermark(context' in (root / 'app/src/main/java/com/imagebatchbox/app/processing/ImageProcessor.kt').read_text(),
+    'batch enhancement controls are present': '专业图像增强' in (root / 'app/src/main/java/com/imagebatchbox/app/MainActivity.kt').read_text(),
 }
 failed = [name for name, ok in checks.items() if not ok]
 for name, ok in checks.items():

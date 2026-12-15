@@ -20,7 +20,15 @@ public final class CoreSelfTest {
         testCropNormalization();
         testCropMinimumArea();
         testCropRejectsNonFiniteValues();
-        System.out.println("CORE_TESTS: " + passed + "/12 passed");
+        testNeutralPixelIdentity();
+        testGrayscaleFilter();
+        testSepiaFilter();
+        testTemperatureDirection();
+        testSaturationZero();
+        testBrightnessClamping();
+        testAdjustmentClamping();
+        testAlphaPreservation();
+        System.out.println("CORE_TESTS: " + passed + "/20 passed");
     }
     private static void check(boolean condition, String name) {
         if (!condition) throw new AssertionError(name);
@@ -88,5 +96,55 @@ public final class CoreSelfTest {
         check(!TransformPolicy.isUsableCrop(Float.NaN, 0f, 1f, 1f)
                 && !TransformPolicy.isUsableCrop(0f, 0f, Float.POSITIVE_INFINITY, 1f),
                 "crop rejects non-finite coordinates");
+    }
+    private static void testNeutralPixelIdentity() {
+        int color = 0xff336699;
+        check(PixelMath.adjustArgb(color, 0, 0, 0, 0, "NONE") == color,
+                "neutral pixel adjustment is identity");
+    }
+    private static void testGrayscaleFilter() {
+        int color = PixelMath.adjustArgb(0xff336699, 0, 0, 0, 0, "GRAYSCALE");
+        int r = (color >>> 16) & 0xff;
+        int g = (color >>> 8) & 0xff;
+        int b = color & 0xff;
+        check(r == g && g == b, "grayscale filter removes chroma");
+    }
+    private static void testSepiaFilter() {
+        int color = PixelMath.adjustArgb(0xff336699, 0, 0, 0, 0, "SEPIA");
+        int r = (color >>> 16) & 0xff;
+        int g = (color >>> 8) & 0xff;
+        int b = color & 0xff;
+        check(r > g && g > b, "sepia filter creates warm channel ordering");
+    }
+    private static void testTemperatureDirection() {
+        int warm = PixelMath.adjustArgb(0xff808080, 0, 0, 0, 100, "NONE");
+        int cool = PixelMath.adjustArgb(0xff808080, 0, 0, 0, -100, "NONE");
+        check(((warm >>> 16) & 0xff) > (warm & 0xff)
+                && ((cool >>> 16) & 0xff) < (cool & 0xff),
+                "temperature moves red and blue channels in opposite directions");
+    }
+    private static void testSaturationZero() {
+        int color = PixelMath.adjustArgb(0xffc04020, 0, 0, -100, 0, "NONE");
+        int r = (color >>> 16) & 0xff;
+        int g = (color >>> 8) & 0xff;
+        int b = color & 0xff;
+        check(r == g && g == b, "zero saturation produces neutral luminance");
+    }
+    private static void testBrightnessClamping() {
+        int bright = PixelMath.adjustArgb(0xff101010, 100, 0, 0, 0, "NONE");
+        int dark = PixelMath.adjustArgb(0xfff0f0f0, -100, 0, 0, 0, "NONE");
+        check((bright & 0xff) == 255 && (dark & 0xff) == 0,
+                "brightness clamps channels without integer wraparound");
+    }
+    private static void testAdjustmentClamping() {
+        check(PixelMath.clampAdjustment(999) == 100
+                && PixelMath.clampAdjustment(-999) == -100
+                && PixelMath.clampStrength(999) == 100
+                && PixelMath.clampStrength(-1) == 0,
+                "enhancement parameters are bounded");
+    }
+    private static void testAlphaPreservation() {
+        int result = PixelMath.adjustArgb(0x7f336699, 10, 20, 30, 40, "WARM");
+        check(((result >>> 24) & 0xff) == 0x7f, "pixel adjustment preserves alpha");
     }
 }
