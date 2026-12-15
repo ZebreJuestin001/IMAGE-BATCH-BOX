@@ -26,5 +26,7 @@ Date: 2026-12-15
 
 ## Tests
 
-- 13 new dependency-free Java geometry tests; expected total: 63.
-- CI build, static checks and APK artifacts to be recorded after the Phase 1.8 workflow completes.
+- 13 new dependency-free Java geometry tests; total: 63/63 PASS.
+- GitHub Actions run 49522378625: SUCCESS; 29/29 static checks, 24 required files and Android Debug APK build passed.
+- APK SHA-256: 05a290988eaba0e40c17b9e75d89c6d0a46c9da26ffa54a93b9adaab05bff7e6.
+- Physical-device PDF generation and printer QA remain NOT RUN.

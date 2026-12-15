@@ -178,18 +178,26 @@ Workflow log confirms CORE_TESTS: 50/50 passed, 23 static checks passed, 20 requ
 
 | Check | Result |
 |---|---|
-| A4 and 4×6 paper catalogue | Pending CI |
-| Physical-size mixed photo packing | Pending CI |
-| A4 and 4×6 placement geometry | Pending CI |
-| Multi-page overflow and pagination | Pending CI |
-| Margin and gap enforcement | Pending CI |
-| Invalid dimensions / copy count / photo count | Pending CI |
-| 300-placement safety limit | Pending CI |
-| Deterministic layout output | Pending CI |
-| Dependency-free Java core tests | Pending CI (63 expected) |
-| Project/privacy static checks | Pending CI |
-| Android Kotlin/Compose build and Debug APK | Pending CI |
+| A4 and 4×6 paper catalogue | PASS |
+| Physical-size mixed photo packing | PASS |
+| A4 and 4×6 placement geometry | PASS |
+| Multi-page overflow and pagination | PASS |
+| Margin and gap enforcement | PASS |
+| Invalid dimensions / copy count / photo count | PASS |
+| 300-placement safety limit | PASS |
+| Deterministic layout output | PASS |
+| Dependency-free Java core tests | 63/63 PASS |
+| Project/privacy static checks | 29/29 PASS; 24 required files present |
+| Android Kotlin/Compose build and Debug APK | PASS, GitHub Actions run 49522378625 |
+| APK SHA-256 | 05a290988eaba0e40c17b9e75d89c6d0a46c9da26ffa54a93b9adaab05bff7e6 |
+| Source ZIP SHA-256 | 3c99025b71b052ba500763395941e1be2869f2c20b3887429485b29f156e5857 |
 | PdfRenderer reopen and page-count validation on device | NOT RUN |
 | Real printer paper size / margin / 100% scale QA | NOT RUN |
 | PDF visual and memory QA on physical Android device | NOT RUN |
 
+
+CI reference: https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49522378625
+
+Built commit: 2653cf172abaaa1674911874ea7902a3daf6d108.
+
+Workflow log confirms CORE_TESTS: 63/63 passed, all 29 static checks passed, all 24 required source/config files present, Android Debug APK built successfully, source ZIP packaged and build reports uploaded. No physical Android device or printer was connected; device-level PDF and printer checks remain NOT RUN.
