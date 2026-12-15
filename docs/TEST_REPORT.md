@@ -229,15 +229,23 @@ Workflow log confirms CORE_TESTS: 73/73 passed, all 35 static checks passed, all
 
 | Check | Result |
 |---|---|
-| Manual placements preserve X/Y millimetre coordinates | Pending CI |
-| 90-degree rotation swaps physical bounding dimensions | Pending CI |
-| Manual layout rejects out-of-bounds placements | Pending CI |
-| Manual layout rejects overlaps | Pending CI |
-| Missing/duplicate copy validation | Pending CI |
-| Unsupported rotation and excessive scale rejection | Pending CI |
-| Exact 200% scale accepted | Pending CI |
-| Dependency-free Java core tests | 82 expected; CI pending |
-| Project static checks | 42 expected; CI pending |
-| Android Kotlin/Compose Debug APK | Pending CI |
+| Manual placements preserve X/Y millimetre coordinates | PASS |
+| 90-degree rotation swaps physical bounding dimensions | PASS |
+| Manual layout rejects out-of-bounds placements | PASS |
+| Manual layout rejects overlaps | PASS |
+| Missing/duplicate copy validation | PASS |
+| Unsupported rotation and excessive scale rejection | PASS |
+| Exact 200% scale accepted | PASS |
+| Dependency-free Java core tests | 82/82 PASS |
+| Project static checks | 42/42 PASS; 26 required files present |
+| Android Kotlin/Compose build and Debug APK | PASS, GitHub Actions run 49545061885 |
+| APK SHA-256 | b9214a3939c16d6131a2660762cd91f19dcbc287035d1d377969434b9e87a96d |
+| Source ZIP SHA-256 | Recorded in the delivered checksums manifest |
 | Physical Android drag/coordinate interaction | NOT RUN |
 | Real printer PDF scale and orientation QA | NOT RUN |
+
+CI reference: https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49545061885
+
+Built commit: 1a552777d0ce38d76d767d6b4f9065f740ab5ccf.
+
+Workflow log confirms CORE_TESTS: 82/82 passed, all 42 static checks passed, all 26 required source/config files present, Android Debug APK assembled successfully, APK checksum recorded, complete source ZIP and build reports uploaded. No physical Android device or printer was connected; drag interaction, on-device PDF visual rendering and printer hardware calibration remain NOT RUN.

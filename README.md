@@ -174,11 +174,13 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ## 7. 当前测试结果
 
-- Java 核心模块：**73/73 通过**，覆盖 A4/A5/Letter/4×6/5×7、自定义纸张、横向排版、独立份数和输入边界。
-- 项目静态检查：**35/35 通过**；25 项必需源码/配置文件存在；Manifest 不声明 INTERNET 或 MANAGE_EXTERNAL_STORAGE。
-- Android Kotlin/Compose Debug APK：GitHub Actions run 49536115726 构建成功；APK 约 25.6 MB，完整源码 ZIP 约 172 KB。
-- APK、完整源码 ZIP 与构建报告的 SHA-256 校验值记录在随版本交付的 `checksums.txt` 中。
-- 真机 PDF 生成、打印机实际纸张尺寸、硬件边距与 100% 比例验收仍未执行。
+- Java 核心模块：**82/82 通过**，新增手动毫米坐标、90°旋转、越界、重叠、副本完整性和缩放边界测试。
+- 项目静态检查：**42/42 通过**；26 项必需源码/配置文件存在；Manifest 不声明 INTERNET 或 MANAGE_EXTERNAL_STORAGE。
+- Android Kotlin/Compose Debug APK：GitHub Actions run 49545061885 构建成功；APK 约 25.6 MB，完整源码 ZIP 约 179 KB。
+- APK SHA-256：`b9214a3939c16d6131a2660762cd91f19dcbc287035d1d377969434b9e87a96d`。
+- 完整源码 ZIP 的 SHA-256 校验值记录在随版本交付的 `checksums.txt` 中。
+- [Phase 1.10 CI 构建记录](https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49545061885)。
+- 真机拖拽体验、PDF 视觉效果、打印机实际纸张尺寸、硬件边距与 100% 比例验收仍未执行。
 - APK 构建成功不等于真机功能验收；未执行的设备测试不标记为通过。
 
 ### Phase 1.8 — Print Layout Studio

@@ -14,6 +14,10 @@ Date: 2026-12-15
 ## Validation
 
 - Added 9 dependency-free Java tests for manual coordinates, rotation, bounds, overlap, missing/duplicate copies, invalid angles and scale limits.
-- Expected core test total: 82.
-- Android build, static checks and APK artifact status are pending the Phase 1.10 CI run.
+- Core tests: **82/82 PASS**.
+- Static checks: **42/42 PASS**; 26 required project files present.
+- Android Kotlin/Compose Debug APK: **BUILD SUCCESSFUL**.
+- GitHub Actions run 49545061885: https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49545061885.
+- APK SHA-256: b9214a3939c16d6131a2660762cd91f19dcbc287035d1d377969434b9e87a96d.
+- Source ZIP SHA-256 is recorded in the delivered checksums manifest.
 - Physical Android drag behaviour and real-printer calibration remain separate from CI.
