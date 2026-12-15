@@ -160,15 +160,15 @@ The CI workflow log records CORE_TESTS: 37/37 passed. The build step initially e
 | JFIF APP0 DPI segment structure | PASS |
 | Dependency-free Java core tests | 50/50 PASS |
 | Project/privacy static checks | 23/23 PASS; 20 required files present |
-| Android Kotlin/Compose build and Debug APK | PASS, GitHub Actions run 49454945630 |
-| APK SHA-256 | 357a90a936d79a5e5140d4a12b3543fa7942b1331af9baddd8b34f04724b63fe |
-| Source ZIP SHA-256 | 3dfa13cca4ae22b280136e39feb62a898db68e12544a0b977c6194989e164bc4 |
+| Android Kotlin/Compose build and Debug APK | PASS, GitHub Actions run 49455408584 |
+| APK SHA-256 | dc8c64f20eded95ef1d370ed32e43f0b85be9ba71cca9e328e1a13bb81b0a001 |
+| Source ZIP SHA-256 | recorded in the external delivery checksum file |
 | JPEG MediaStore round-trip and embedded DPI verification on device | NOT RUN |
 | ZIP extraction and print-size inspection on device | NOT RUN |
 | Physical-device visual / background edge QA | NOT RUN |
 
 CI reference: https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49454945630
 
-Built commit: a155d14edf21710888be15ee4918e70b1f23194e.
+Built commit: cc72c86af8aa8156a5107fa9443f31bd29517933.
 
-Workflow log confirms CORE_TESTS: 50/50 passed, 23 static checks passed, 20 required source/config files present, Android Debug APK build successful, APK checksum recorded and complete source ZIP uploaded. No physical Android device was connected; device-only checks remain NOT RUN.
+Workflow log confirms CORE_TESTS: 50/50 passed, 23 static checks passed, 20 required source/config files present; source ZIP excludes generated .kotlin cache, Android Debug APK build successful, APK checksum recorded and complete source ZIP uploaded. No physical Android device was connected; device-only checks remain NOT RUN.
