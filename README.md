@@ -117,7 +117,7 @@ app/build/outputs/apk/debug/app-debug.apk
 - Phase 2：本地 OCR/视觉隐私辅助，覆盖人脸、车牌、证件号、二维码及截图文本；所有自动检测提供人工复核，不静默删除或自动发送。
 - Phase 3：目录规则、自动分类、可控监听、处理队列恢复、预览与回滚。
 - Phase 4：HEIC/AVIF/RAW/GIF、ICC/DPI/透明背景及更专业的色彩管理。
-## 8. Build locally
+## 9. Build locally
 
 ```bash
 ./scripts/run_core_tests.sh

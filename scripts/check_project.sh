@@ -35,6 +35,8 @@ checks = {
     'compileSdk 35': bool(re.search(r'compileSdk\s*=\s*35', app_gradle)),
     'minSdk 29 or newer': bool(re.search(r'minSdk\s*=\s*(2[9]|[3-9][0-9])', app_gradle)),
     'targetSdk 35': bool(re.search(r'targetSdk\s*=\s*35', app_gradle)),
+    'versionCode 5': bool(re.search(r'versionCode\s*=\s*5', app_gradle)),
+    'versionName 1.0.4-phase1.4': '1.0.4-phase1.4' in app_gradle,
     'activity-ktx declared explicitly': 'androidx.activity:activity-ktx:1.9.3' in app_gradle,
     'Android Gradle Plugin 8.7.3': '8.7.3' in root_gradle,
     'Gradle wrapper distribution 8.9': 'gradle-8.9-' in wrapper_props,
