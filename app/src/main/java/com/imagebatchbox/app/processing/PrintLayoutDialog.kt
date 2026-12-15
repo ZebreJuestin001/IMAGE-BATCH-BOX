@@ -2,6 +2,7 @@ package com.imagebatchbox.app.processing
 
 import android.net.Uri
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -63,30 +64,51 @@ fun PrintLayoutDialog(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var photos by remember { mutableStateOf<List<PrintPhotoInfo>>(emptyList()) }
+    var photoCopyTexts by remember { mutableStateOf<List<String>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var loadError by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<PrintLayoutResult?>(null) }
     var paperId by remember { mutableStateOf("a4") }
-    var copiesText by remember { mutableStateOf("4") }
+    var defaultCopiesText by remember { mutableStateOf("4") }
+    var customWidthText by remember { mutableStateOf("210") }
+    var customHeightText by remember { mutableStateOf("297") }
     var sizeScale by remember { mutableStateOf(100f) }
     var margin by remember { mutableStateOf(5f) }
     var gap by remember { mutableStateOf(3f) }
     var cutMarks by remember { mutableStateOf(true) }
     var baseName by remember { mutableStateOf("ID_Photo_Print") }
 
+    fun invalidateOutput() {
+        result = null
+        status = ""
+    }
+
+    fun movePhoto(from: Int, to: Int) {
+        if (from !in photos.indices || to !in photos.indices || from == to) return
+        photos = photos.toMutableList().apply { add(to, removeAt(from)) }
+        photoCopyTexts = photoCopyTexts.toMutableList().apply {
+            if (from in indices && to in indices) add(to, removeAt(from))
+        }
+        invalidateOutput()
+    }
+
     LaunchedEffect(uris) {
         photos = emptyList()
+        photoCopyTexts = emptyList()
         result = null
         status = ""
         loadError = ""
         if (uris.isEmpty()) return@LaunchedEffect
         loading = true
         try {
-            photos = withContext(Dispatchers.IO) {
+            val loaded = withContext(Dispatchers.IO) {
                 PrintLayoutEngine.inspectPhotos(context, uris)
             }
+            photos = loaded
+            val initialCopies = defaultCopiesText.toIntOrNull()?.coerceIn(1, 20) ?: 4
+            photoCopyTexts = loaded.map { initialCopies.toString() }
         } catch (error: Exception) {
             loadError = error.message ?: "读取照片信息失败"
         } finally {
@@ -94,29 +116,54 @@ fun PrintLayoutDialog(
         }
     }
 
-    val copies = copiesText.toIntOrNull()
-    val previewResult = remember(photos, paperId, copies, sizeScale, margin, gap) {
-        if (photos.isEmpty() || copies == null || copies !in 1..20) {
+    val photoCopies = photoCopyTexts.map { it.toIntOrNull() ?: 0 }
+    val copiesValid = photos.isNotEmpty() &&
+        photoCopies.size == photos.size &&
+        photoCopies.all { it in 1..PrintLayoutSpec.MAX_COPIES_PER_PHOTO } &&
+        photoCopies.sum() <= PrintLayoutSpec.MAX_PLACEMENTS
+
+    val paperResult = remember(paperId, customWidthText, customHeightText) {
+        runCatching {
+            if (paperId == "custom") {
+                val width = customWidthText.toDoubleOrNull()
+                    ?: throw IllegalArgumentException("请输入有效的纸张宽度")
+                val height = customHeightText.toDoubleOrNull()
+                    ?: throw IllegalArgumentException("请输入有效的纸张高度")
+                PrintLayoutSpec.customPaper("自定义纸张", width, height)
+            } else {
+                PrintLayoutSpec.findPaper(paperId)
+                    ?: throw IllegalArgumentException("请选择有效纸张规格")
+            }
+        }
+    }
+
+    val previewResult = remember(
+        photos, photoCopyTexts, paperId, customWidthText, customHeightText,
+        sizeScale, margin, gap
+    ) {
+        if (!copiesValid) {
             null
         } else {
             runCatching {
+                val paper = paperResult.getOrThrow()
                 val scale = sizeScale / 100.0
-                val items = photos.map { photo ->
+                val items = photos.mapIndexed { index, photo ->
                     PrintLayoutSpec.Photo(
                         photo.uri.toString(),
                         photo.widthMm * scale,
                         photo.heightMm * scale,
-                        copies
+                        photoCopies[index]
                     )
                 }
-                PrintLayoutSpec.layout(items, paperId, margin.toDouble(), gap.toDouble())
+                PrintLayoutSpec.layout(items, paper, margin.toDouble(), gap.toDouble())
             }
         }
     }
     val layout = previewResult?.getOrNull()
     val layoutError = previewResult?.exceptionOrNull()?.message
-    val ready = layout != null && photos.isNotEmpty() && !loading &&
-        !busy && baseName.isNotBlank()
+        ?: paperResult.exceptionOrNull()?.message
+    val ready = layout != null && photos.isNotEmpty() && copiesValid &&
+        !loading && !busy && baseName.isNotBlank()
 
     Dialog(onDismissRequest = { if (!busy) onDismiss() }) {
         Surface(
@@ -130,7 +177,7 @@ fun PrintLayoutDialog(
             ) {
                 Text("证件照打印排版工作站", fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Text(
-                    "本地 PDF · A4 / 4×6 相纸 · 混合尺寸 · 自动分页",
+                    "本地 PDF · A4 / A5 / Letter / 4×6 / 5×7 · 自定义纸张",
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -152,13 +199,28 @@ fun PrintLayoutDialog(
                     if (loadError.isNotBlank()) {
                         Text(loadError, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
                     }
-                    photos.forEach { photo ->
+                    photos.forEachIndexed { index, photo ->
                         Card(modifier = Modifier.fillMaxWidth()) {
                             Column(
                                 modifier = Modifier.padding(9.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Text(photo.displayName.take(58), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        "${index + 1}. ${photo.displayName.take(44)}",
+                                        modifier = Modifier.weight(1f),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    TextButton(
+                                        onClick = { movePhoto(index, index - 1) },
+                                        enabled = !busy && index > 0
+                                    ) { Text("上移") }
+                                    TextButton(
+                                        onClick = { movePhoto(index, index + 1) },
+                                        enabled = !busy && index < photos.lastIndex
+                                    ) { Text("下移") }
+                                }
                                 Text(
                                     "${photo.pixelWidth}×${photo.pixelHeight}px · ${String.format(Locale.ROOT, "%.1f × %.1f mm", photo.widthMm, photo.heightMm)} · ${photo.dpi} DPI",
                                     fontSize = 10.sp,
@@ -174,8 +236,32 @@ fun PrintLayoutDialog(
                                     Text("DPI 来源：${photo.dpiSource}", fontSize = 9.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
+                                OutlinedTextField(
+                                    value = photoCopyTexts.getOrNull(index) ?: "",
+                                    onValueChange = { value ->
+                                        photoCopyTexts = photoCopyTexts.toMutableList().apply {
+                                            if (index in indices) this[index] = value.filter(Char::isDigit).take(2)
+                                        }
+                                        invalidateOutput()
+                                    },
+                                    label = { Text("此照片份数（1–20）") },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                val currentCopies = photoCopies.getOrNull(index) ?: 0
+                                if (currentCopies !in 1..20) {
+                                    Text("请输入 1–20 的整数。", color = MaterialTheme.colorScheme.error, fontSize = 10.sp)
+                                }
                             }
                         }
+                    }
+                    if (photoCopies.sum() > PrintLayoutSpec.MAX_PLACEMENTS) {
+                        Text(
+                            "总份数超过 ${PrintLayoutSpec.MAX_PLACEMENTS} 个排版位置，请减少份数。",
+                            color = MaterialTheme.colorScheme.error,
+                            fontSize = 10.sp
+                        )
                     }
                 }
 
@@ -186,52 +272,99 @@ fun PrintLayoutDialog(
                 ) { Text(if (uris.isEmpty()) "选择证件照" else "重新选择照片") }
 
                 Text("纸张规格", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    PrintLayoutSpec.papers().forEach { preset ->
+                        FilterChip(
+                            selected = paperId == preset.id,
+                            onClick = { paperId = preset.id; invalidateOutput() },
+                            label = { Text(preset.label) }
+                        )
+                    }
                     FilterChip(
-                        selected = paperId == "a4",
-                        onClick = { paperId = "a4"; result = null; status = "" },
-                        label = { Text("A4 · 210×297 mm") }
+                        selected = paperId == "custom",
+                        onClick = { paperId = "custom"; invalidateOutput() },
+                        label = { Text("自定义") }
                     )
-                    FilterChip(
-                        selected = paperId == "photo_4x6",
-                        onClick = { paperId = "photo_4x6"; result = null; status = "" },
-                        label = { Text("4×6 英寸") }
+                }
+                if (paperId == "custom") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = customWidthText,
+                            onValueChange = { customWidthText = it.filter { ch -> ch.isDigit() || ch == '.' }.take(7); invalidateOutput() },
+                            label = { Text("宽度 mm") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = customHeightText,
+                            onValueChange = { customHeightText = it.filter { ch -> ch.isDigit() || ch == '.' }.take(7); invalidateOutput() },
+                            label = { Text("高度 mm") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Text(
+                        "支持 50–500 mm；宽度可大于高度以生成横向纸张。",
+                        fontSize = 10.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                paperResult.getOrNull()?.let { paper ->
+                    Text(
+                        "${paper.label} · ${String.format(Locale.ROOT, "%.1f × %.1f mm", paper.widthMm, paper.heightMm)}",
+                        fontSize = 10.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
-                Text("每张照片打印份数", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                OutlinedTextField(
-                    value = copiesText,
-                    onValueChange = { copiesText = it.filter(Char::isDigit).take(2); result = null; status = "" },
-                    label = { Text("每张份数（1–20）") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (copies == null || copies !in 1..20) {
-                    Text("请输入 1–20 的整数。", color = MaterialTheme.colorScheme.error, fontSize = 10.sp)
+                Text("批量设置份数", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = defaultCopiesText,
+                        onValueChange = { defaultCopiesText = it.filter(Char::isDigit).take(2) },
+                        label = { Text("默认份数") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            val count = defaultCopiesText.toIntOrNull()
+                            if (count != null && count in 1..20) {
+                                photoCopyTexts = List(photos.size) { count.toString() }
+                                invalidateOutput()
+                            }
+                        },
+                        enabled = photos.isNotEmpty() && !busy &&
+                            (defaultCopiesText.toIntOrNull()?.let { it in 1..20 } == true)
+                    ) { Text("应用到全部") }
                 }
 
                 SliderLine("打印尺寸比例", sizeScale, 25f..150f, "${sizeScale.roundToInt()}%") {
                     sizeScale = it
-                    result = null
-                    status = ""
+                    invalidateOutput()
                 }
                 SliderLine("页面边距", margin, 2f..15f, String.format(Locale.ROOT, "%.1f mm", margin)) {
                     margin = it
-                    result = null
-                    status = ""
+                    invalidateOutput()
                 }
                 SliderLine("照片间距", gap, 1f..8f, String.format(Locale.ROOT, "%.1f mm", gap)) {
                     gap = it
-                    result = null
-                    status = ""
+                    invalidateOutput()
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
                         checked = cutMarks,
-                        onCheckedChange = { cutMarks = it; result = null }
+                        onCheckedChange = { cutMarks = it; invalidateOutput() }
                     )
                     Column(Modifier.weight(1f)) {
                         Text("添加裁切辅助线", fontSize = 12.sp)
@@ -251,7 +384,7 @@ fun PrintLayoutDialog(
                             )
                             PrintPagePreview(layout, cutMarks)
                             Text(
-                                "预览显示第 1 页。混合规格按各自物理尺寸排版，溢出自动分页。",
+                                "预览显示第 1 页。照片顺序按上方列表排列；每张照片可单独设置份数。",
                                 fontSize = 10.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -317,7 +450,10 @@ fun PrintLayoutDialog(
                                     val request = PrintLayoutRequest(
                                         photos = photos,
                                         paperId = paperId,
-                                        copiesPerPhoto = requireNotNull(copies),
+                                        photoCopies = photoCopies,
+                                        customPaperWidthMm = if (paperId == "custom") customWidthText.toDoubleOrNull() else null,
+                                        customPaperHeightMm = if (paperId == "custom") customHeightText.toDoubleOrNull() else null,
+                                        customPaperLabel = "自定义纸张",
                                         sizeScalePercent = sizeScale.roundToInt(),
                                         marginMm = margin.toDouble(),
                                         gapMm = gap.toDouble(),

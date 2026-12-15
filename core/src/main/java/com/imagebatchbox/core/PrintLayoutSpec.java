@@ -93,12 +93,31 @@ public final class PrintLayoutSpec {
 
     private static final List<PaperPreset> PAPERS = Collections.unmodifiableList(java.util.Arrays.asList(
             new PaperPreset("a4", "A4", 210.0, 297.0),
-            new PaperPreset("photo_4x6", "4×6 英寸相纸", 101.6, 152.4)
+            new PaperPreset("a5", "A5", 148.0, 210.0),
+            new PaperPreset("letter", "US Letter", 215.9, 279.4),
+            new PaperPreset("photo_4x6", "4×6 英寸相纸", 101.6, 152.4),
+            new PaperPreset("photo_5x7", "5×7 英寸相纸", 127.0, 177.8)
     ));
 
     private PrintLayoutSpec() {}
 
     public static List<PaperPreset> papers() { return PAPERS; }
+
+    /**
+     * Creates a validated user-defined paper size. The same physical limits as
+     * the layout engine apply: each edge must be between 50 and 500 mm.
+     */
+    public static PaperPreset customPaper(String label, double widthMm, double heightMm) {
+        if (!Double.isFinite(widthMm) || !Double.isFinite(heightMm)
+                || widthMm < 50.0 || heightMm < 50.0
+                || widthMm > 500.0 || heightMm > 500.0) {
+            throw new IllegalArgumentException("Custom paper edges must be between 50 and 500 mm");
+        }
+        String safeLabel = label == null ? "" : label.trim();
+        if (safeLabel.isEmpty()) safeLabel = "自定义纸张";
+        if (safeLabel.length() > 24) safeLabel = safeLabel.substring(0, 24);
+        return new PaperPreset("custom", safeLabel, widthMm, heightMm);
+    }
 
     public static PaperPreset findPaper(String id) {
         if (id == null) return null;

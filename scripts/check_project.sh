@@ -33,6 +33,7 @@ required = [
     'app/src/main/java/com/imagebatchbox/app/processing/IdPhotoStudioEngine.kt',
     'app/src/main/java/com/imagebatchbox/app/processing/IdPhotoStudioDialog.kt',
     'core/src/main/java/com/imagebatchbox/core/PrintLayoutSpec.java',
+    'docs/CHANGELOG_PHASE1_9.md',
     'app/src/main/java/com/imagebatchbox/app/processing/PrintLayoutEngine.kt',
     'app/src/main/java/com/imagebatchbox/app/processing/PrintLayoutDialog.kt',
     'docs/CHANGELOG_PHASE1_7.md',
@@ -49,8 +50,8 @@ checks = {
     'compileSdk 35': bool(re.search(r'compileSdk\s*=\s*35', app_gradle)),
     'minSdk 29 or newer': bool(re.search(r'minSdk\s*=\s*(2[9]|[3-9][0-9])', app_gradle)),
     'targetSdk 35': bool(re.search(r'targetSdk\s*=\s*35', app_gradle)),
-    'versionCode 9': bool(re.search(r'versionCode\s*=\s*9', app_gradle)),
-    'versionName 1.0.8-phase1.8': '1.0.8-phase1.8' in app_gradle,
+    'versionCode 10': bool(re.search(r'versionCode\s*=\s*10', app_gradle)),
+    'versionName 1.0.9-phase1.9': '1.0.9-phase1.9' in app_gradle,
     'activity-ktx declared explicitly': 'androidx.activity:activity-ktx:1.9.3' in app_gradle,
     'Android Gradle Plugin 8.7.3': '8.7.3' in root_gradle,
     'Gradle wrapper distribution 8.9': 'gradle-8.9-' in wrapper_props,
@@ -75,6 +76,12 @@ checks = {
     'print layout cut marks are implemented': 'drawCutMarks(canvas' in (root / 'app/src/main/java/com/imagebatchbox/app/processing/PrintLayoutEngine.kt').read_text(),
     'print layout dialog is wired': 'PrintLayoutDialog(' in (root / 'app/src/main/java/com/imagebatchbox/app/MainActivity.kt').read_text(),
     'PDF share action is wired': 'private fun sharePdf(' in (root / 'app/src/main/java/com/imagebatchbox/app/MainActivity.kt').read_text(),
+    'print layout supports A5, Letter and 5x7 presets': all(token in (root / 'core/src/main/java/com/imagebatchbox/core/PrintLayoutSpec.java').read_text() for token in ['"a5"', '"letter"', '"photo_5x7"']),
+    'custom paper dimensions are validated in core': 'customPaper(String label' in (root / 'core/src/main/java/com/imagebatchbox/core/PrintLayoutSpec.java').read_text(),
+    'print export uses independent per-photo copy counts': 'request.photoCopies[index]' in (root / 'app/src/main/java/com/imagebatchbox/app/processing/PrintLayoutEngine.kt').read_text(),
+    'print dialog supports per-photo copy controls': '此照片份数' in (root / 'app/src/main/java/com/imagebatchbox/app/processing/PrintLayoutDialog.kt').read_text(),
+    'print dialog supports manual photo ordering': 'movePhoto(index, index - 1)' in (root / 'app/src/main/java/com/imagebatchbox/app/processing/PrintLayoutDialog.kt').read_text(),
+    'print dialog supports custom paper dimensions': 'customWidthText' in (root / 'app/src/main/java/com/imagebatchbox/app/processing/PrintLayoutDialog.kt').read_text(),
 
 }
 failed = [name for name, ok in checks.items() if not ok]

@@ -200,3 +200,19 @@ CI reference: https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49
 Built commit: 2653cf172abaaa1674911874ea7902a3daf6d108.
 
 Workflow log confirms CORE_TESTS: 63/63 passed, all 29 static checks passed, all 24 required source/config files present, Android Debug APK built successfully, source ZIP packaged and build reports uploaded. The documentation-sync commit was also rebuilt successfully in run 49523221686. No physical Android device or printer was connected; device-level PDF and printer checks remain NOT RUN.
+
+
+## Phase 1.9 — Custom Paper & Per-photo Print Control (2026-12-15)
+
+| Check | Result |
+|---|---|
+| A4 / A5 / Letter / 4×6 / 5×7 paper presets | Pending CI |
+| Custom paper 50–500 mm validation | Pending CI |
+| Custom landscape layout | Pending CI |
+| Per-photo independent copy counts | Pending CI |
+| Manual photo ordering keeps copy counts aligned | Static source check pending CI |
+| 300-placement total safety guard | Implemented; CI pending |
+| Dependency-free Java core tests | 73 expected; CI pending |
+| Project static checks | 35 expected; CI pending |
+| Android Kotlin/Compose build and Debug APK | Pending CI |
+| Real-device PDF and printer QA | NOT RUN |

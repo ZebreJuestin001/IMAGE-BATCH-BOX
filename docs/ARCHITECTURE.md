@@ -114,3 +114,13 @@
 - The output is created under Download/ImageBatchBox/PrintLayouts with MediaStore IS_PENDING=1. PdfRenderer reopens the completed file and verifies the page count and readable page dimensions before the item is published. Failure deletes the pending PDF.
 - PDF sharing uses ACTION_SEND with application/pdf and a ClipData read grant. The original photos remain read-only. Print dialogs must use actual size/100% with fit-to-page scaling disabled.
 - Limitations: PDF page dimensions are rounded to whole points by Android PdfDocument; printer hardware margins, paper feed and physical output size require real-device/printer QA. No image rotation is applied by the packer; oversized images require reducing the print-size scale.
+
+
+## Phase 1.9 — Custom Paper & Per-photo Print Control
+
+- The paper catalogue now includes A4, A5, US Letter, 4×6 inch and 5×7 inch stock. User-defined paper sizes are constructed through a validated core factory and restricted to 50–500 mm per edge.
+- Custom width and height can be entered independently, so landscape and portrait page orientations are supported without changing the packing algorithm.
+- PrintLayoutRequest now carries a copy-count list aligned with the selected photo list. Each photo is validated independently at 1–20 copies; the total is capped at 300 placements before layout or PDF rendering.
+- The Compose UI offers a default copy count that can be applied to all selected photos, followed by per-photo overrides.
+- Manual up/down ordering changes the photo list and its copy-count list in one state update to prevent a mismatch between image and quantity.
+- PDF page size and placement coordinates continue to use the same physical-mm layout engine; PDF output is generated through the Phase 1.8 PdfDocument path.

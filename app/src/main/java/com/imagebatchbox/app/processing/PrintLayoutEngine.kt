@@ -38,7 +38,10 @@ data class PrintPhotoInfo(
 data class PrintLayoutRequest(
     val photos: List<PrintPhotoInfo>,
     val paperId: String,
-    val copiesPerPhoto: Int,
+    val photoCopies: List<Int>,
+    val customPaperWidthMm: Double?,
+    val customPaperHeightMm: Double?,
+    val customPaperLabel: String,
     val sizeScalePercent: Int,
     val marginMm: Double,
     val gapMm: Double,
@@ -112,23 +115,41 @@ object PrintLayoutEngine {
         if (request.photos.isEmpty() || request.photos.size > PrintLayoutSpec.MAX_PHOTOS) {
             throw IOException("照片数量必须为 1–${PrintLayoutSpec.MAX_PHOTOS} 张")
         }
-        if (request.copiesPerPhoto !in 1..PrintLayoutSpec.MAX_COPIES_PER_PHOTO) {
-            throw IOException("每张照片的份数必须为 1–20")
+        if (request.photoCopies.size != request.photos.size ||
+            request.photoCopies.any { it !in 1..PrintLayoutSpec.MAX_COPIES_PER_PHOTO }) {
+            throw IOException("每张照片的份数必须分别设置为 1–20")
+        }
+        if (request.photoCopies.sum() > PrintLayoutSpec.MAX_PLACEMENTS) {
+            throw IOException("总排版位置不能超过 ${PrintLayoutSpec.MAX_PLACEMENTS}")
         }
         if (request.sizeScalePercent !in 10..200) {
             throw IOException("打印尺寸比例必须为 10%–200%")
         }
         val scale = request.sizeScalePercent / 100.0
-        val photos = request.photos.map { photo ->
+        val photos = request.photos.mapIndexed { index, photo ->
             PrintLayoutSpec.Photo(
                 photo.uri.toString(),
                 photo.widthMm * scale,
                 photo.heightMm * scale,
-                request.copiesPerPhoto
+                request.photoCopies[index]
             )
         }
+        val paper = try {
+            if (request.paperId == "custom") {
+                val width = request.customPaperWidthMm
+                    ?: throw IllegalArgumentException("请输入自定义纸张宽度")
+                val height = request.customPaperHeightMm
+                    ?: throw IllegalArgumentException("请输入自定义纸张高度")
+                PrintLayoutSpec.customPaper(request.customPaperLabel, width, height)
+            } else {
+                PrintLayoutSpec.findPaper(request.paperId)
+                    ?: throw IllegalArgumentException("未知纸张规格")
+            }
+        } catch (error: IllegalArgumentException) {
+            throw IOException(error.message ?: "纸张尺寸无效", error)
+        }
         return try {
-            PrintLayoutSpec.layout(photos, request.paperId, request.marginMm, request.gapMm)
+            PrintLayoutSpec.layout(photos, paper, request.marginMm, request.gapMm)
         } catch (error: IllegalArgumentException) {
             throw IOException(error.message ?: "无法完成照片排版", error)
         }

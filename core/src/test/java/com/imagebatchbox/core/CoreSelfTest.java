@@ -59,6 +59,16 @@ public final class CoreSelfTest {
         testIdPhotoRejectsPixelBudget();
         testIdPhotoJfifDensitySegment();
         testPrintPaperCatalog();
+        testPrintCustomPaperFactory();
+        testPrintCustomPaperLayout();
+        testPrintCustomPaperRejectsBounds();
+        testPrintMixedCopyCounts();
+        testPrintLandscapeCustomPaper();
+        testPrintCustomPaperLabelFallback();
+        testPrintA5Preset();
+        testPrintLetterPreset();
+        testPrintFiveBySevenPreset();
+        testPrintCustomPaperRejectsNonFinite();
         testPrintCopiesPackOn4x6();
         testPrintMixedPhotoSizes();
         testPrintA4Packing();
@@ -71,7 +81,7 @@ public final class CoreSelfTest {
         testPrintRejectsTooManyPlacements();
         testPrintRejectsInvalidPaperGeometry();
         testPrintLayoutDeterministic();
-        System.out.println("CORE_TESTS: " + passed + "/63 passed");
+        System.out.println("CORE_TESTS: " + passed + "/73 passed");
     }
     private static void check(boolean condition, String name) {
         if (!condition) throw new AssertionError(name);
@@ -398,7 +408,7 @@ public final class CoreSelfTest {
     private static void testPrintPaperCatalog() {
         PrintLayoutSpec.PaperPreset a4 = PrintLayoutSpec.findPaper("a4");
         PrintLayoutSpec.PaperPreset photo = PrintLayoutSpec.findPaper("photo_4x6");
-        check(PrintLayoutSpec.papers().size() == 2 && a4 != null && photo != null
+        check(PrintLayoutSpec.papers().size() == 5 && a4 != null && photo != null
                 && a4.widthMm == 210.0 && a4.heightMm == 297.0
                 && Math.abs(photo.widthMm - 101.6) < 0.000001
                 && Math.abs(photo.heightMm - 152.4) < 0.000001,
@@ -518,6 +528,76 @@ public final class CoreSelfTest {
                 && a.photoIndex == b.photoIndex && a.copyNumber == b.copyNumber
                 && a.xMm == b.xMm && a.yMm == b.yMm,
                 "print layout is deterministic for identical inputs");
+    }
+
+    private static void testPrintCustomPaperFactory() {
+        PrintLayoutSpec.PaperPreset paper = PrintLayoutSpec.customPaper("Receipt sheet", 180.0, 250.0);
+        check("custom".equals(paper.id) && "Receipt sheet".equals(paper.label)
+                && paper.widthMm == 180.0 && paper.heightMm == 250.0,
+                "custom paper factory retains validated dimensions and label");
+    }
+    private static void testPrintCustomPaperLayout() {
+        PrintLayoutSpec.PaperPreset paper = PrintLayoutSpec.customPaper("Custom", 180.0, 250.0);
+        PrintLayoutSpec.Layout layout = PrintLayoutSpec.layout(
+                java.util.List.of(new PrintLayoutSpec.Photo("id", 35, 45, 8)),
+                paper, 5, 3);
+        check(layout.paper.widthMm == 180.0 && layout.paper.heightMm == 250.0
+                && layout.totalCopies == 8 && !layout.pages.isEmpty(),
+                "custom paper dimensions flow into the physical layout engine");
+    }
+    private static void testPrintCustomPaperRejectsBounds() {
+        boolean rejected = false;
+        try { PrintLayoutSpec.customPaper("Too narrow", 49.9, 100); }
+        catch (IllegalArgumentException expected) { rejected = true; }
+        check(rejected, "custom paper rejects edges below 50 mm");
+    }
+    private static void testPrintMixedCopyCounts() {
+        PrintLayoutSpec.Layout layout = PrintLayoutSpec.layout(
+                java.util.List.of(
+                        new PrintLayoutSpec.Photo("one", 35, 45, 1),
+                        new PrintLayoutSpec.Photo("two", 35, 45, 3)),
+                "a4", 5, 3);
+        check(layout.totalCopies == 4
+                && layout.pages.get(0).placements.get(0).photoIndex == 0
+                && layout.pages.get(0).placements.get(1).photoIndex == 1
+                && layout.pages.get(0).placements.get(3).copyNumber == 3,
+                "each photo keeps its own independent copy count");
+    }
+    private static void testPrintLandscapeCustomPaper() {
+        PrintLayoutSpec.PaperPreset paper = PrintLayoutSpec.customPaper("Landscape", 297, 210);
+        PrintLayoutSpec.Layout layout = PrintLayoutSpec.layout(
+                java.util.List.of(new PrintLayoutSpec.Photo("id", 35, 45, 10)),
+                paper, 5, 3);
+        check(layout.paper.widthMm > layout.paper.heightMm
+                && layout.pages.size() == 1,
+                "custom landscape paper is supported");
+    }
+    private static void testPrintCustomPaperLabelFallback() {
+        PrintLayoutSpec.PaperPreset paper = PrintLayoutSpec.customPaper("  ", 100, 150);
+        check("自定义纸张".equals(paper.label),
+                "custom paper uses a safe fallback label when blank");
+    }
+    private static void testPrintA5Preset() {
+        PrintLayoutSpec.PaperPreset paper = PrintLayoutSpec.findPaper("a5");
+        check(paper != null && paper.widthMm == 148.0 && paper.heightMm == 210.0,
+                "A5 preset uses ISO 216 dimensions");
+    }
+    private static void testPrintLetterPreset() {
+        PrintLayoutSpec.PaperPreset paper = PrintLayoutSpec.findPaper("letter");
+        check(paper != null && Math.abs(paper.widthMm - 215.9) < 0.000001
+                && Math.abs(paper.heightMm - 279.4) < 0.000001,
+                "US Letter preset uses 8.5 by 11 inch dimensions");
+    }
+    private static void testPrintFiveBySevenPreset() {
+        PrintLayoutSpec.PaperPreset paper = PrintLayoutSpec.findPaper("photo_5x7");
+        check(paper != null && paper.widthMm == 127.0 && paper.heightMm == 177.8,
+                "5x7 inch photo paper preset uses correct dimensions");
+    }
+    private static void testPrintCustomPaperRejectsNonFinite() {
+        boolean rejected = false;
+        try { PrintLayoutSpec.customPaper("NaN", Double.NaN, 150); }
+        catch (IllegalArgumentException expected) { rejected = true; }
+        check(rejected, "custom paper rejects non-finite dimensions");
     }
 
 }

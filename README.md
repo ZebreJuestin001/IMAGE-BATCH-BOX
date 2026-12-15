@@ -1,4 +1,4 @@
-# IMAGE BATCH BOX V1.0.8 — Phase 1.8
+# IMAGE BATCH BOX V1.0.9 — Phase 1.9
 
 本仓库是 Android 本地图片批量处理箱的 Phase 1 源码项目。当前交付重点是可审查的 Kotlin/Compose 应用源码、可独立运行的 Java 核心模块和测试脚本。
 
@@ -35,7 +35,10 @@
 - 每张照片支持 1–20 份，支持 25%–150% 尺寸比例、2–15 mm 页面边距、1–8 mm 照片间距及裁切辅助线。
 - Android PdfDocument 生成标准物理纸张尺寸 PDF；逐页复读校验页数和页面尺寸后发布到 Download/ImageBatchBox/PrintLayouts。
 - PDF 输出使用 MediaStore pending-write；导出失败时删除未完成文件。原始照片只读，按需逐张解码、复用最近图片并释放位图。
-- 纯 Java PrintLayoutSpec 实现确定性毫米级分页布局，最多 20 个源文件、每个 20 份、最多 300 个排版位置。
+- 纯 Java PrintLayoutSpec 实现确定性毫米级分页布局，最多 20 个源文件、每张照片 1–20 份、最多 300 个排版位置。
+- Phase 1.9 增加 A5、US Letter、5×7 英寸纸张预设；自定义纸张每边支持 50–500 mm，可设置横向或纵向尺寸。
+- Phase 1.9 支持每张照片独立设置份数，并提供批量默认份数应用。
+- Phase 1.9 支持照片顺序手动上移/下移；照片顺序和各自份数同步移动。
 - 拼接时按 EXIF 方向校正，逐张采样解码；根据设备堆内存限制输出像素总量、宽度和最长边，避免同时加载全部原图。
 - 批量文件名模板：`{name}`、`{index}`、`{date}`、`{width}`、`{height}`、`{format}`、`{hash8}`。
 - Room 本地任务历史；单文件失败隔离，继续处理队列中的其他文件。
@@ -109,9 +112,9 @@ app/build/outputs/apk/debug/app-debug.apk
 
 也可以用 Android Studio 打开项目根目录，等待 Gradle Sync 完成后运行 `app` 配置。
 
-## 6. Phase 1.5–1.8 构建与验证
+## 6. Phase 1.5–1.9 构建与验证
 
-- 应用版本：`1.0.8-phase1.8`，`versionCode 9`，`minSdk 29`，`targetSdk 35`，`compileSdk 35`。
+- 应用版本：`1.0.9-phase1.9`，`versionCode 10`，`minSdk 29`，`targetSdk 35`，`compileSdk 35`。
 - 新增长图拼接工作站：支持 2–30 张图片、纵向/横向拼接、顺序调整、0–80px 间距及白/深灰/浅灰背景。
 - 拼接引擎读取 EXIF 方向与源图尺寸，先计算统一宽度/高度布局，再根据设备堆大小限制输出像素预算和最长边。
 - 图片逐张解码、校正方向并绘制到单一输出画布；不把全部原图同时载入内存。
@@ -154,6 +157,15 @@ app/build/outputs/apk/debug/app-debug.apk
 - [Phase 1.8 功能构建记录](https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49522378625)。
 - [Phase 1.8 文档同步后的复核构建](https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49523221686)。
 - [Phase 1.7 CI 构建记录](https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49455408584)。
+
+### Phase 1.9 — Custom Paper & Per-photo Print Control
+
+- 标准纸张扩展：A4、A5、US Letter、4×6 英寸和 5×7 英寸。
+- 自定义纸张：宽高分别为 50–500 mm；支持横向和纵向尺寸。
+- 每张照片单独设置 1–20 份；支持统一默认份数后再逐张微调。
+- 照片列表提供上移/下移排序；重排时同步移动该照片的份数配置。
+- 核心排版引擎继续使用物理毫米坐标、自动分页和 300 个排版位置上限。
+- Phase 1.9 CI 结果以最新 Actions run 为准；真机打印机验收另行记录。
 
 ## 7. 当前测试结果
 
