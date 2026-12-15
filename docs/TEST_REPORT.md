@@ -146,3 +146,21 @@ CI reference: https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49
 Built commit: 98efebc5c5122ab2004978212385a64f2315ed74.
 
 The CI workflow log records CORE_TESTS: 37/37 passed. The build step initially exposed an unresolved Compose matchParentSize import; the import was replaced with fillMaxSize and the subsequent Android build passed. The earlier failed run is retained as a development record, not counted as a successful build.
+
+
+## Phase 1.7 — ID Photo & Background Studio (2026-12-15)
+
+| Check | Result |
+|---|---|
+| Preset catalogue and lookup | Pending CI |
+| Millimetre-to-pixel conversion at 300/600 DPI | Pending CI |
+| Aspect crop wide/tall/exact-ratio geometry | Pending CI |
+| Crop center bounds and zoom | Pending CI |
+| Invalid physical size / DPI / pixel budget rejection | Pending CI |
+| JFIF APP0 DPI segment structure | Pending CI |
+| Dependency-free Java core tests | Pending CI (50 expected) |
+| Project/privacy static checks | Pending CI |
+| Android Kotlin/Compose build and Debug APK | Pending CI |
+| JPEG MediaStore round-trip and embedded DPI verification on device | NOT RUN |
+| ZIP extraction and print-size inspection on device | NOT RUN |
+| Physical-device visual / background edge QA | NOT RUN |

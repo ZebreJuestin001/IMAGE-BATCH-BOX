@@ -1,4 +1,4 @@
-# IMAGE BATCH BOX V1.0.6 — Phase 1.6
+# IMAGE BATCH BOX V1.0.7 — Phase 1.7
 
 本仓库是 Android 本地图片批量处理箱的 Phase 1 源码项目。当前交付重点是可审查的 Kotlin/Compose 应用源码、可独立运行的 Java 核心模块和测试脚本。
 
@@ -24,6 +24,12 @@
 - 分割结果逐片导出为独立 PNG，并自动打包 ZIP；整数边界分配余数像素，保证所有切片无缝覆盖整个处理画面。
 - 切片与 ZIP 使用 MediaStore pending-write，完成尺寸/ZIP 条目验证后统一发布；失败时清理未完成输出，原图只读。
 - 超大源图按设备堆内存预算采样缩小后分割；PNG 编码无损，但超大图的处理像素尺寸可能低于原图尺寸。输出不保留源 EXIF 元数据。
+- 证件照工作站：内置中国一寸/二寸、日本护照/履历书、美国护照等常见参考规格，支持多规格同时导出。
+- 证件照按毫米和 DPI 计算目标像素尺寸，支持 300/600 DPI、自定义尺寸、自动比例裁剪、水平/垂直构图微调和缩放。
+- JPEG 文件在 JFIF APP0 中写入 X/Y DPI，并在发布前重新读取校验图像像素尺寸与 DPI 元数据。
+- 纯色背景替换：用户在预览中点击背景取样，使用边缘连通颜色泛洪与边缘柔化替换为白/浅蓝/红色；不宣称 AI 人像分割。
+- 每个规格独立保存为 JPEG，逐个验证后打包 ZIP；所有 MediaStore 输出使用 pending-write，失败时回滚删除本轮输出。
+- 超大源图按内存预算采样解码；处理图像像素上限约 120 万，目标输出单张最多 500 万像素。源 EXIF 不复制到证件照。
 - 拼接时按 EXIF 方向校正，逐张采样解码；根据设备堆内存限制输出像素总量、宽度和最长边，避免同时加载全部原图。
 - 批量文件名模板：`{name}`、`{index}`、`{date}`、`{width}`、`{height}`、`{format}`、`{hash8}`。
 - Room 本地任务历史；单文件失败隔离，继续处理队列中的其他文件。
@@ -36,7 +42,7 @@
 - 自动透视纠偏、曲线/HSL、局部蒙版、专业色彩管理：后续增强阶段；当前提供基础全局色调与滤镜参数。
 - HEIC、AVIF、RAW、GIF 帧编辑、16-bit、ICC 专业色彩管理：后续格式引擎阶段。
 - 相似图 pHash 分组：当前仅做 SHA-256 完全相同检测。
-- 证件照规格库与纯色背景替换：后续 Phase 1.7；复杂抠图仅在可选本地模型可用时启用。
+- AI 人像分割、自动人脸定位/头顶留白/肩线检测与复杂背景抠图：后续 Phase 2 本地模型；当前背景替换仅为用户取样的边缘连通颜色替换。
 - 后台无界持续执行：当前恢复机制在应用重新打开后由用户点击恢复，不承诺应用被系统结束后仍在后台自动运行；后续可在验证 WorkManager 后增加可控后台执行。
 - 原子快照与 MediaStore 写入不是跨存储事务。若应用恰好在图片写出成功、快照尚未记录成功状态的极短窗口被强制终止，恢复时可能重复生成一张副本；原图不会受影响。
 - 全局拦截其他应用分享：Android 普通应用不能保证拦截所有应用的外发分享。本项目仅接收系统分享意图，并提供本应用处理结果的分享入口；本阶段只复查已知 EXIF 字段，图像画面敏感信息仍需人工检查。
@@ -59,10 +65,10 @@ ImageBatchBox/
 │   └── src/main/java/com/imagebatchbox/app/
 │       ├── MainActivity.kt      # 导入、参数、队列、手动打码、分享
 │       ├── data/                # Room 任务记录
-│       ├── processing/          # Bitmap处理、EXIF、打码、MediaStore导出、长图拼接、九宫格分割
+│       ├── processing/          # Bitmap处理、EXIF、打码、MediaStore导出、长图拼接、九宫格分割、证件照制作
 │       └── ui/                  # ViewModel与UI状态
 ├── core/                        # 不依赖Android的Java核心逻辑
-│   └── src/main/java/...        # 命名模板、SHA-256、任务状态机、拼接/网格几何与边界
+│   └── src/main/java/...        # 命名模板、SHA-256、任务状态机、拼接/网格/证件照物理尺寸与裁剪几何
 ├── docs/                        # 架构与测试报告
 ├── .github/workflows/           # GitHub-hosted Android build workflow
 └── scripts/                     # 核心测试、静态检查与Android构建脚本
@@ -97,9 +103,9 @@ app/build/outputs/apk/debug/app-debug.apk
 
 也可以用 Android Studio 打开项目根目录，等待 Gradle Sync 完成后运行 `app` 配置。
 
-## 6. Phase 1.5–1.6 构建与验证
+## 6. Phase 1.5–1.7 构建与验证
 
-- 应用版本：`1.0.6-phase1.6`，`versionCode 7`，`minSdk 29`，`targetSdk 35`，`compileSdk 35`。
+- 应用版本：`1.0.7-phase1.7`，`versionCode 8`，`minSdk 29`，`targetSdk 35`，`compileSdk 35`。
 - 新增长图拼接工作站：支持 2–30 张图片、纵向/横向拼接、顺序调整、0–80px 间距及白/深灰/浅灰背景。
 - 拼接引擎读取 EXIF 方向与源图尺寸，先计算统一宽度/高度布局，再根据设备堆大小限制输出像素预算和最长边。
 - 图片逐张解码、校正方向并绘制到单一输出画布；不把全部原图同时载入内存。
@@ -129,16 +135,27 @@ app/build/outputs/apk/debug/app-debug.apk
 - 重新读取每个 PNG 校验尺寸，并遍历 ZIP 条目验证数量后再发布全部输出；失败时删除本轮创建的文件。
 - 可分别通过 Android Sharesheet 分享所有 PNG 或 ZIP；不申请网络或全盘存储权限。
 
+### Phase 1.7 — ID Photo & Background Studio
+
+- 规格库：25×35 mm、35×49 mm、35×45 mm、30×40 mm、51×51 mm；规格是常见参考值，正式提交前必须核对接收机构要求。
+- 300/600 DPI 及 10–100 mm 自定义尺寸；核心几何限制输出最长边 4000px、总像素不超过 5MP。
+- 自动按规格宽高比居中裁剪，允许用户调整水平/垂直构图位置和缩放。
+- 背景替换由用户点击预览取样；仅对与取样颜色相近且连通裁剪边缘的像素进行泛洪替换，并提供容差/柔化参数。不是 AI 抠图，复杂背景需人工检查。
+- JPEG 写入 JFIF APP0 X/Y DPI；保存后复读校验 JPEG 尺寸与 DPI，再将多规格文件打包 ZIP。
+- 源图只读；图片与 ZIP 使用 MediaStore pending-write，校验完成后发布，失败清理本轮输出。
+- 处理图像按设备预算采样，约 1.2MP；输出可能因源图采样而放大，细节不会因此增加。原始 EXIF 不复制到证件照。
+- GitHub Actions / 设备 QA 状态以本节后续 CI 结果为准；尚未执行的真机测试不计为通过。
+
 ## 7. 当前测试结果
 
-- Java 核心模块：37/37 通过，包含网格预设、自定义网格、余数覆盖、64 片边界及非法输入测试。
-- 项目与隐私静态检查：18 项检查通过；Manifest 不声明 `INTERNET` 或 `MANAGE_EXTERNAL_STORAGE`。
-- Android Kotlin/Compose Debug APK：GitHub Actions run 49452109111 构建成功；APK 约 25 MB，完整源码 ZIP 约 134 KB，包含 Gradle Wrapper。
+- Java 核心模块：50 项测试覆盖既有图像处理、拼接、网格和证件照几何逻辑；Phase 1.7 CI 结果待验证。
+- 项目与隐私静态检查：包含证件照引擎、DPI、ZIP 接线和版本号检查；Phase 1.7 CI 结果待验证。
+- Android Kotlin/Compose Debug APK：Phase 1.7 CI 构建待验证；真机照片质量、MediaStore、打印 DPI 读取仍需设备验收。
 - APK 构建成功不等于真机功能验收；未执行的设备测试不标记为通过。
 
 ## 8. 后续开发路线
 
-- Phase 1.7：证件照规格库与纯色背景替换；复杂抠图仅在可选本地模型可用时启用。
+- Phase 2：本地人像分割/人脸定位与自动构图，所有自动裁剪建议可人工调整。
 - Phase 2：本地 OCR/视觉隐私辅助，覆盖人脸、车牌、证件号、二维码及截图文本；所有自动检测提供人工复核，不静默删除或自动发送。
 - Phase 3：目录规则、自动分类、可控监听、处理队列恢复、预览与回滚。
 - Phase 4：HEIC/AVIF/RAW/GIF、ICC/DPI/透明背景及更专业的色彩管理。

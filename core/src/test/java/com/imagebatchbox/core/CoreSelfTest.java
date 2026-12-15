@@ -45,7 +45,20 @@ public final class CoreSelfTest {
         testGridSplitRejectsTooManyTiles();
         testGridSplitRejectsSmallSource();
         testGridSplitRejectsNonPositiveDimensions();
-        System.out.println("CORE_TESTS: " + passed + "/37 passed");
+        testIdPhotoPresetCatalog();
+        testIdPhotoPixelsAt300Dpi();
+        testIdPhotoPixelsAt600Dpi();
+        testIdPhotoSquarePixels();
+        testIdPhotoCropWideSource();
+        testIdPhotoCropTallSource();
+        testIdPhotoCropExactRatio();
+        testIdPhotoCropCenterClamp();
+        testIdPhotoCropZoom();
+        testIdPhotoRejectsInvalidPhysicalSize();
+        testIdPhotoRejectsInvalidDpi();
+        testIdPhotoRejectsPixelBudget();
+        testIdPhotoJfifDensitySegment();
+        System.out.println("CORE_TESTS: " + passed + "/50 passed");
     }
     private static void check(boolean condition, String name) {
         if (!condition) throw new AssertionError(name);
@@ -286,6 +299,87 @@ public final class CoreSelfTest {
         try { GridSplitLayout.create(0, 100, 2, 2); }
         catch (IllegalArgumentException expected) { rejected = true; }
         check(rejected, "grid rejects non-positive image dimensions");
+    }
+
+
+    private static void testIdPhotoPresetCatalog() {
+        check(IdPhotoSpec.presets().size() == 5
+                && IdPhotoSpec.findPreset("jp_passport") != null
+                && IdPhotoSpec.findPreset("missing") == null,
+                "ID photo preset catalog and lookup");
+    }
+    private static void testIdPhotoPixelsAt300Dpi() {
+        IdPhotoSpec.PixelSize size = IdPhotoSpec.toPixels(25, 35, 300);
+        check(size.width == 295 && size.height == 413 && size.dpi == 300,
+                "25x35 mm maps to 295x413 pixels at 300 DPI");
+    }
+    private static void testIdPhotoPixelsAt600Dpi() {
+        IdPhotoSpec.PixelSize size = IdPhotoSpec.toPixels(25, 35, 600);
+        check(size.width == 591 && size.height == 827,
+                "25x35 mm maps to 591x827 pixels at 600 DPI");
+    }
+    private static void testIdPhotoSquarePixels() {
+        IdPhotoSpec.PixelSize size = IdPhotoSpec.toPixels(51, 51, 300);
+        check(size.width == 602 && size.height == 602,
+                "51x51 mm square preset keeps equal pixel dimensions");
+    }
+    private static void testIdPhotoCropWideSource() {
+        IdPhotoSpec.Crop crop = IdPhotoSpec.centerCrop(4000, 2000, 1.0);
+        check(Math.abs(crop.width() - 0.5) < 0.000001
+                && Math.abs(crop.height() - 1.0) < 0.000001
+                && Math.abs(crop.left - 0.25) < 0.000001,
+                "wide source crops horizontally to target aspect");
+    }
+    private static void testIdPhotoCropTallSource() {
+        IdPhotoSpec.Crop crop = IdPhotoSpec.centerCrop(2000, 4000, 1.0);
+        check(Math.abs(crop.width() - 1.0) < 0.000001
+                && Math.abs(crop.height() - 0.5) < 0.000001
+                && Math.abs(crop.top - 0.25) < 0.000001,
+                "tall source crops vertically to target aspect");
+    }
+    private static void testIdPhotoCropExactRatio() {
+        IdPhotoSpec.Crop crop = IdPhotoSpec.centerCrop(700, 900, 7.0 / 9.0);
+        check(crop.left == 0.0 && crop.top == 0.0
+                && crop.right == 1.0 && crop.bottom == 1.0,
+                "matching source and target aspect keeps full frame");
+    }
+    private static void testIdPhotoCropCenterClamp() {
+        IdPhotoSpec.Crop crop = IdPhotoSpec.crop(4000, 2000, 1.0, 0.0, 1.0, 1.0);
+        check(Math.abs(crop.left) < 0.000001 && Math.abs(crop.right - 0.5) < 0.000001
+                && crop.top == 0.0 && crop.bottom == 1.0,
+                "crop center clamps to keep the crop inside source bounds");
+    }
+    private static void testIdPhotoCropZoom() {
+        IdPhotoSpec.Crop crop = IdPhotoSpec.crop(4000, 2000, 1.0, 0.5, 0.5, 2.0);
+        check(Math.abs(crop.width() - 0.25) < 0.000001
+                && Math.abs(crop.height() - 0.5) < 0.000001,
+                "crop zoom narrows the frame while preserving target aspect");
+    }
+    private static void testIdPhotoRejectsInvalidPhysicalSize() {
+        boolean rejected = false;
+        try { IdPhotoSpec.toPixels(9, 35, 300); }
+        catch (IllegalArgumentException expected) { rejected = true; }
+        check(rejected, "ID photo rejects physical sizes below 10 mm");
+    }
+    private static void testIdPhotoRejectsInvalidDpi() {
+        boolean rejected = false;
+        try { IdPhotoSpec.toPixels(25, 35, 0); }
+        catch (IllegalArgumentException expected) { rejected = true; }
+        check(rejected, "ID photo rejects invalid DPI");
+    }
+    private static void testIdPhotoRejectsPixelBudget() {
+        boolean rejected = false;
+        try { IdPhotoSpec.toPixels(70, 70, 1200); }
+        catch (IllegalArgumentException expected) { rejected = true; }
+        check(rejected, "ID photo output obeys the five-megapixel safety budget");
+    }
+    private static void testIdPhotoJfifDensitySegment() {
+        byte[] segment = IdPhotoSpec.jfifApp0Segment(300);
+        check(segment.length == 18 && (segment[0] & 0xff) == 0xff
+                && (segment[1] & 0xff) == 0xe0 && segment[3] == 0x10
+                && segment[11] == 1 && segment[12] == 1 && segment[13] == 44
+                && segment[14] == 1 && segment[15] == 44,
+                "JFIF APP0 segment stores 300 DPI in both axes");
     }
 
 }

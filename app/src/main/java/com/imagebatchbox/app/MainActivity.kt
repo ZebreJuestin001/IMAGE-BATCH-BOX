@@ -83,6 +83,8 @@ import com.imagebatchbox.app.processing.LongImageStitchDialog
 import com.imagebatchbox.app.processing.LongImageStitcher
 import com.imagebatchbox.app.processing.GridPhotoSplitDialog
 import com.imagebatchbox.app.processing.GridPhotoSplitEngine
+import com.imagebatchbox.app.processing.IdPhotoStudioDialog
+import com.imagebatchbox.app.processing.IdPhotoStudioEngine
 import com.imagebatchbox.app.processing.ImageEnhancementEngine
 import com.imagebatchbox.app.processing.ImageFilter
 import com.imagebatchbox.app.processing.ImageTransform
@@ -195,6 +197,15 @@ private fun ImageBatchBoxScreen(viewModel: ImageBatchViewModel, onShareOutputs: 
     var showStitchStudio by remember { mutableStateOf(false) }
     var splitUri by remember { mutableStateOf<Uri?>(null) }
     var showGridSplitStudio by remember { mutableStateOf(false) }
+    var idPhotoUri by remember { mutableStateOf<Uri?>(null) }
+    var showIdPhotoStudio by remember { mutableStateOf(false) }
+    val idPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            catch (_: Exception) { /* Some providers grant temporary access only. */ }
+            idPhotoUri = uri
+        }
+    }
     val splitPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -265,7 +276,7 @@ private fun ImageBatchBoxScreen(viewModel: ImageBatchViewModel, onShareOutputs: 
             TopAppBar(title = {
                 Column {
                     Text("IMAGE BATCH BOX", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                    Text("本地图片批量处理箱 · Phase 1.5", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("本地图片批量处理箱 · Phase 1.7", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             })
         }
@@ -320,6 +331,22 @@ private fun ImageBatchBoxScreen(viewModel: ImageBatchViewModel, onShareOutputs: 
                         Text("2×2 / 3×3 / 4×4 / 自定义网格 · PNG + ZIP", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     OutlinedButton(onClick = { showGridSplitStudio = true }, enabled = !state.isProcessing && !state.isRestoring) {
+                        Text("打开")
+                    }
+                }
+            }
+
+            Card {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("证件照与背景工作站", fontWeight = FontWeight.SemiBold)
+                        Text("常见尺寸 · 300/600 DPI · 纯色背景替换 · 多规格 ZIP", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    OutlinedButton(onClick = { showIdPhotoStudio = true }, enabled = !state.isProcessing && !state.isRestoring) {
                         Text("打开")
                     }
                 }
@@ -570,6 +597,25 @@ private fun ImageBatchBoxScreen(viewModel: ImageBatchViewModel, onShareOutputs: 
                         rows,
                         columns,
                         baseName
+                    )
+                }
+            },
+            onShareImages = onShareOutputs,
+            onShareZip = onShareZip
+        )
+    }
+
+    if (showIdPhotoStudio) {
+        IdPhotoStudioDialog(
+            uri = idPhotoUri,
+            onPick = { idPhotoPicker.launch(arrayOf("image/*")) },
+            onDismiss = { showIdPhotoStudio = false },
+            onExport = { request ->
+                withContext(Dispatchers.IO) {
+                    IdPhotoStudioEngine.exportBatch(
+                        context,
+                        requireNotNull(idPhotoUri) { "请先选择一张照片" },
+                        request
                     )
                 }
             },

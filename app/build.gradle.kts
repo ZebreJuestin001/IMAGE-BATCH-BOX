@@ -13,8 +13,8 @@ android {
         applicationId = "com.imagebatchbox.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.0.6-phase1.6"
+        versionCode = 8
+        versionName = "1.0.7-phase1.7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

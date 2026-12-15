@@ -89,3 +89,16 @@
 - A ZIP is streamed from the pending tile URIs to Download/ImageBatchBox/Split. Each PNG is reopened to verify its dimensions; the ZIP is reopened and its non-directory entry count is checked.
 - All tile and ZIP entries remain IS_PENDING=1 until verification completes. They are then published; if any step fails, all URIs created by that run are deleted. Original source URIs are never opened for write.
 - PNG and ZIP sharing use Android Sharesheet with URI read grants. No network or broad storage permission is introduced.
+
+
+## Phase 1.7 — ID Photo & Background Studio
+
+- The UI selects one SAF image, previews an EXIF-oriented sample and offers five reference presets: 25×35, 35×49, 35×45, 30×40 and 51×51 mm. These are reference dimensions, not a guarantee of acceptance by a government or issuing authority.
+- IdPhotoSpec is Android-independent. It converts physical millimetres to integer pixels at the selected DPI, clamps output to 4,000 px per edge and 5 MP total, and computes normalized aspect-ratio crop geometry with bounded center and zoom controls.
+- The engine decodes one sampled source bitmap (up to approximately 1.2 MP / 1,600 px edge), corrects EXIF orientation, crops per selected target ratio and resizes one variant at a time.
+- Optional background replacement is explicitly a color flood-fill, not semantic segmentation. The user taps a background sample in the preview; for each crop, the engine flood-fills only similar-colored pixels connected to the crop boundary and applies a feather band. Complex/gradient backgrounds and foreground colors similar to the sampled background require manual review.
+- JPEG output includes a JFIF APP0 density segment with units set to dots-per-inch and equal X/Y density. The engine reopens every JPEG to verify pixel dimensions and the density header before adding it to the ZIP.
+- Every image and ZIP is first written with IS_PENDING=1. The ZIP is streamed from the completed JPEG URIs, its entry count is checked, and outputs are published only after validation. Any failure deletes every URI created by that run.
+- Output images are saved under Pictures/ImageBatchBox/IDPhoto; the archive is saved under Download/ImageBatchBox/IDPhoto. The original image is read-only and source EXIF metadata is not copied.
+- Custom output is limited to 10–100 mm, 72–1,200 DPI in core validation, 4,000 px maximum edge and 5 MP total; the UI exposes 300 and 600 DPI. A sampled source may be upscaled to meet print dimensions, but upscaling does not create missing detail.
+- This feature does not provide face detection, automatic head/shoulder positioning, AI segmentation or regulatory compliance validation.
