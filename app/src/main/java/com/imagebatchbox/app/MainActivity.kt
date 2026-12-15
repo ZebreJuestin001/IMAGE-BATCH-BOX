@@ -78,8 +78,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.imagebatchbox.app.processing.ImageCrop
+import com.imagebatchbox.app.processing.ImageEnhancement
+import com.imagebatchbox.app.processing.ImageEnhancementEngine
+import com.imagebatchbox.app.processing.ImageFilter
 import com.imagebatchbox.app.processing.ImageTransform
 import com.imagebatchbox.app.processing.OutputFormat
+import com.imagebatchbox.app.processing.WatermarkOptions
 import com.imagebatchbox.app.processing.ProcessOptions
 import com.imagebatchbox.app.processing.RedactionRect
 import com.imagebatchbox.app.ui.ImageBatchViewModel
@@ -170,6 +174,41 @@ private fun ImageBatchBoxScreen(viewModel: ImageBatchViewModel, onShareOutputs: 
         }
         viewModel.addImages(uris)
     }
+    val watermarkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.setWatermarkImage(uri)
+    }
+
+    var batchOptions by remember { mutableStateOf(ProcessOptions()) }
+    var previousBatchOptions by remember { mutableStateOf<ProcessOptions?>(null) }
+    var sliderEditing by remember { mutableStateOf(false) }
+    LaunchedEffect(state.isRestoring) {
+        if (!state.isRestoring) {
+            batchOptions = state.options
+            quality = state.options.quality / 100f
+            maxDimension = state.options.maxDimension.toString()
+            targetKb = (state.options.targetBytes / 1024L).toString()
+            template = state.options.nameTemplate
+            format = state.options.format
+        }
+    }
+    LaunchedEffect(state.options.watermark.imageUri) {
+        if (!state.isRestoring) batchOptions = state.options
+    }
+    fun updateBatchOptions(next: ProcessOptions) {
+        previousBatchOptions = batchOptions
+        batchOptions = next
+        viewModel.updateBatchOptions(next)
+    }
+    fun changeEnhancement(next: ImageEnhancement) {
+        if (!sliderEditing) previousBatchOptions = batchOptions
+        sliderEditing = true
+        batchOptions = batchOptions.copy(enhancement = next.normalized())
+        viewModel.updateBatchOptions(batchOptions)
+    }
+    fun finishEnhancementEdit() {
+        sliderEditing = false
+        viewModel.updateBatchOptions(batchOptions, persist = true)
+    }
 
     var quality by remember { mutableStateOf(0.85f) }
     var maxDimension by remember { mutableStateOf("2048") }
@@ -183,7 +222,7 @@ private fun ImageBatchBoxScreen(viewModel: ImageBatchViewModel, onShareOutputs: 
             TopAppBar(title = {
                 Column {
                     Text("IMAGE BATCH BOX", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                    Text("本地图片批量处理箱 · Phase 1.3", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("本地图片批量处理箱 · Phase 1.4", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             })
         }
@@ -271,16 +310,123 @@ private fun ImageBatchBoxScreen(viewModel: ImageBatchViewModel, onShareOutputs: 
                         label = { Text("输出命名模板") }, modifier = Modifier.fillMaxWidth(), singleLine = true
                     )
                     Text("变量：{name} {index} {date} {width} {height} {format} {hash8}", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Divider()
+                    Text("专业图像增强 · 统一应用于全部选中图片", fontWeight = FontWeight.SemiBold)
+                    Text("亮度、对比度、饱和度、色温使用非破坏性参数；锐化和降噪逐行处理，避免创建整图像素副本。", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    EnhancementSliderRow("亮度", batchOptions.enhancement.brightness, -100..100,
+                        onChange = { changeEnhancement(batchOptions.enhancement.copy(brightness = it)) },
+                        onFinished = ::finishEnhancementEdit)
+                    EnhancementSliderRow("对比度", batchOptions.enhancement.contrast, -100..100,
+                        onChange = { changeEnhancement(batchOptions.enhancement.copy(contrast = it)) },
+                        onFinished = ::finishEnhancementEdit)
+                    EnhancementSliderRow("饱和度", batchOptions.enhancement.saturation, -100..100,
+                        onChange = { changeEnhancement(batchOptions.enhancement.copy(saturation = it)) },
+                        onFinished = ::finishEnhancementEdit)
+                    EnhancementSliderRow("色温", batchOptions.enhancement.temperature, -100..100,
+                        onChange = { changeEnhancement(batchOptions.enhancement.copy(temperature = it)) },
+                        onFinished = ::finishEnhancementEdit)
+                    EnhancementSliderRow("锐化", batchOptions.enhancement.sharpen, 0..100,
+                        onChange = { changeEnhancement(batchOptions.enhancement.copy(sharpen = it)) },
+                        onFinished = ::finishEnhancementEdit)
+                    EnhancementSliderRow("降噪", batchOptions.enhancement.denoise, 0..100,
+                        onChange = { changeEnhancement(batchOptions.enhancement.copy(denoise = it)) },
+                        onFinished = ::finishEnhancementEdit)
+                    Text("基础滤镜", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    ImageFilter.entries.chunked(3).forEach { rowFilters ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            rowFilters.forEach { filter ->
+                                FilterChip(
+                                    selected = batchOptions.enhancement.filter == filter,
+                                    onClick = { updateBatchOptions(batchOptions.copy(enhancement = batchOptions.enhancement.copy(filter = filter))) },
+                                    label = { Text(filter.label, fontSize = 11.sp) }
+                                )
+                            }
+                        }
+                    }
+                    Divider()
+                    Text("水印", fontWeight = FontWeight.SemiBold)
+                    OutlinedTextField(
+                        value = batchOptions.watermark.text,
+                        onValueChange = { updateBatchOptions(batchOptions.copy(watermark = batchOptions.watermark.copy(text = it))) },
+                        label = { Text("文字水印（最多80字）") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedButton(onClick = { watermarkPicker.launch(arrayOf("image/*")) }) { Text("选择图片水印") }
+                        if (batchOptions.watermark.imageUri != null) {
+                            Text("已选择图片", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                            TextButton(onClick = { viewModel.clearWatermarkImage(); batchOptions = batchOptions.copy(watermark = batchOptions.watermark.copy(imageUri = null)) }) {
+                                Text("清除")
+                            }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("水印不透明度 ${batchOptions.watermark.opacityPercent}%", modifier = Modifier.weight(1f), fontSize = 12.sp)
+                        Slider(
+                            value = batchOptions.watermark.opacityPercent.toFloat(),
+                            onValueChange = { updateBatchOptions(batchOptions.copy(watermark = batchOptions.watermark.copy(opacityPercent = it.roundToInt()))) },
+                            onValueChangeFinished = { viewModel.updateBatchOptions(batchOptions, persist = true) },
+                            valueRange = 5f..100f,
+                            modifier = Modifier.weight(1.3f)
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = batchOptions.watermark.tiled,
+                            onCheckedChange = { updateBatchOptions(batchOptions.copy(watermark = batchOptions.watermark.copy(tiled = it))) }
+                        )
+                        Text("平铺水印", fontSize = 12.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text("图片水印宽度 ${batchOptions.watermark.scalePercent}%", fontSize = 11.sp)
+                    }
+                    Slider(
+                        value = batchOptions.watermark.scalePercent.toFloat(),
+                        onValueChange = { updateBatchOptions(batchOptions.copy(watermark = batchOptions.watermark.copy(scalePercent = it.roundToInt()))) },
+                        onValueChangeFinished = { viewModel.updateBatchOptions(batchOptions, persist = true) },
+                        valueRange = 5f..60f
+                    )
+                    Text("单张预览会显示当前增强效果与水印；打码区域始终在水印之后执行。", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                val previous = previousBatchOptions
+                                if (previous != null) {
+                                    batchOptions = previous
+                                    viewModel.updateBatchOptions(previous, persist = true)
+                                    previousBatchOptions = null
+                                }
+                            },
+                            enabled = previousBatchOptions != null,
+                            modifier = Modifier.weight(1f)
+                        ) { Text("撤销上一步") }
+                        OutlinedButton(
+                            onClick = {
+                                updateBatchOptions(batchOptions.copy(
+                                    enhancement = ImageEnhancement(),
+                                    watermark = WatermarkOptions()
+                                ))
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("重置增强与水印") }
+                        OutlinedButton(
+                            onClick = { viewModel.updateBatchOptions(batchOptions, persist = true) },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("保存参数") }
+                    }
                     Button(
                         onClick = {
                             val dimension = maxDimension.toIntOrNull()?.coerceIn(320, 4096) ?: 2048
                             val kb = targetKb.toLongOrNull()?.coerceAtLeast(0) ?: 0
-                            viewModel.processSelected(ProcessOptions(
-                                quality = (quality * 100).roundToInt(), maxDimension = dimension,
-                                targetBytes = kb * 1024L, format = format,
+                            val options = batchOptions.copy(
+                                quality = (quality * 100).roundToInt(),
+                                maxDimension = dimension,
+                                targetBytes = kb * 1024L,
+                                format = format,
                                 nameTemplate = template.ifBlank { "{name}_processed_{index}" },
                                 stripMetadata = true
-                            ))
+                            )
+                            viewModel.processSelected(options)
                         },
                         enabled = state.images.any { it.selected } && !state.isProcessing,
                         modifier = Modifier.fillMaxWidth()
@@ -327,6 +473,8 @@ private fun ImageBatchBoxScreen(viewModel: ImageBatchViewModel, onShareOutputs: 
             item = item,
             initial = viewModel.redactionsFor(item.uri),
             initialTransform = viewModel.transformFor(item.uri),
+            enhancement = batchOptions.enhancement,
+            watermark = batchOptions.watermark,
             onDismiss = { editing = null },
             onSave = { rects, transform ->
                 viewModel.setRedactions(item.uri, rects)
@@ -364,6 +512,8 @@ private fun RedactionEditorDialog(
     item: ImageEntry,
     initial: List<RedactionRect>,
     initialTransform: ImageTransform,
+    enhancement: ImageEnhancement,
+    watermark: WatermarkOptions,
     onDismiss: () -> Unit,
     onSave: (List<RedactionRect>, ImageTransform) -> Unit
 ) {
@@ -423,20 +573,37 @@ private fun RedactionEditorDialog(
         }
     }
 
-    LaunchedEffect(basePreview, rotationDegrees, flipHorizontal, flipVertical) {
+    LaunchedEffect(basePreview, rotationDegrees, flipHorizontal, flipVertical, enhancement, watermark) {
         val base = basePreview ?: return@LaunchedEffect
-        val transformed = withContext(Dispatchers.Default) {
-            if (rotationDegrees == 0 && !flipHorizontal && !flipVertical) {
-                base
-            } else {
-                val matrix = Matrix().apply {
-                    setRotate(rotationDegrees.toFloat())
-                    postScale(
-                        if (flipHorizontal) -1f else 1f,
-                        if (flipVertical) -1f else 1f
-                    )
+        val transformed = withContext(Dispatchers.IO) {
+            var working: Bitmap? = null
+            try {
+                val geometry = if (rotationDegrees == 0 && !flipHorizontal && !flipVertical) {
+                    base.copy(Bitmap.Config.ARGB_8888, true)
+                        ?: throw IllegalStateException("无法创建预览副本")
+                } else {
+                    val matrix = Matrix().apply {
+                        setRotate(rotationDegrees.toFloat())
+                        postScale(
+                            if (flipHorizontal) -1f else 1f,
+                            if (flipVertical) -1f else 1f
+                        )
+                    }
+                    Bitmap.createBitmap(base, 0, 0, base.width, base.height, matrix, true)
                 }
-                Bitmap.createBitmap(base, 0, 0, base.width, base.height, matrix, true)
+                working = geometry
+                val enhanced = ImageEnhancementEngine.apply(geometry, enhancement)
+                if (enhanced !== geometry) geometry.recycle()
+                working = enhanced
+                val marked = runCatching {
+                    ImageEnhancementEngine.applyWatermark(context, enhanced, watermark)
+                }.getOrDefault(enhanced)
+                if (marked !== enhanced) enhanced.recycle()
+                working = marked
+                marked.also { working = null }
+            } catch (_: Exception) {
+                working?.takeIf { !it.isRecycled }?.recycle()
+                base.copy(Bitmap.Config.ARGB_8888, true)
             }
         }
         val previous = previewBitmap
@@ -462,7 +629,7 @@ private fun RedactionEditorDialog(
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("图片编辑与隐私打码", fontWeight = FontWeight.Bold)
                 Text(
-                    "旋转、翻转和裁剪仅作用于导出副本。打码区域会写入不透明黑色像素。",
+                    "预览包含当前批量调色、滤镜与水印。旋转、翻转和裁剪仅作用于导出副本；隐私打码在水印之后执行。",
                     fontSize = 12.sp
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -627,6 +794,26 @@ private fun RedactionEditorDialog(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun EnhancementSliderRow(
+    label: String,
+    value: Int,
+    range: IntRange,
+    onChange: (Int) -> Unit,
+    onFinished: () -> Unit
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("$label $value", modifier = Modifier.weight(1f), fontSize = 12.sp)
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { onChange(it.roundToInt()) },
+            onValueChangeFinished = onFinished,
+            valueRange = range.first.toFloat()..range.last.toFloat(),
+            modifier = Modifier.weight(1.6f)
+        )
     }
 }
 
