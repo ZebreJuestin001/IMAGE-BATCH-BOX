@@ -11,8 +11,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -122,7 +122,7 @@ fun GridPhotoSplitDialog(
                                 contentScale = ContentScale.FillBounds,
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            Canvas(Modifier.matchParentSize()) {
+                            Canvas(Modifier.fillMaxSize()) {
                                 val lineColor = Color.White.copy(alpha = 0.95f)
                                 for (column in 1 until (columns ?: 1).coerceIn(1, 10)) {
                                     val x = size.width * column / (columns ?: 1).coerceAtLeast(1)
