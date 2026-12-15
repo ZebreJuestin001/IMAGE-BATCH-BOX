@@ -3,7 +3,10 @@ package com.imagebatchbox.app.data
 import android.content.Context
 import android.util.AtomicFile
 import com.imagebatchbox.app.processing.ImageCrop
+import com.imagebatchbox.app.processing.ImageEnhancement
+import com.imagebatchbox.app.processing.ImageFilter
 import com.imagebatchbox.app.processing.ImageTransform
+import com.imagebatchbox.app.processing.WatermarkOptions
 import com.imagebatchbox.app.processing.OutputFormat
 import com.imagebatchbox.app.processing.ProcessOptions
 import com.imagebatchbox.app.processing.RedactionRect
@@ -174,16 +177,51 @@ class BatchSessionStore(context: Context) {
         .put("format", options.format.name)
         .put("nameTemplate", options.nameTemplate)
         .put("stripMetadata", options.stripMetadata)
+        .put("enhancement", JSONObject()
+            .put("brightness", options.enhancement.brightness)
+            .put("contrast", options.enhancement.contrast)
+            .put("saturation", options.enhancement.saturation)
+            .put("temperature", options.enhancement.temperature)
+            .put("filter", options.enhancement.filter.name)
+            .put("sharpen", options.enhancement.sharpen)
+            .put("denoise", options.enhancement.denoise))
+        .put("watermark", JSONObject()
+            .put("text", options.watermark.text)
+            .put("imageUri", options.watermark.imageUri ?: JSONObject.NULL)
+            .put("opacityPercent", options.watermark.opacityPercent)
+            .put("scalePercent", options.watermark.scalePercent)
+            .put("tiled", options.watermark.tiled))
 
     private fun optionsFromJson(json: JSONObject): ProcessOptions {
         val format = runCatching { OutputFormat.valueOf(json.optString("format", "JPEG")) }.getOrDefault(OutputFormat.JPEG)
+        val enhancementJson = json.optJSONObject("enhancement")
+        val filter = runCatching {
+            ImageFilter.valueOf(enhancementJson?.optString("filter", "NONE") ?: "NONE")
+        }.getOrDefault(ImageFilter.NONE)
+        val watermarkJson = json.optJSONObject("watermark")
         return ProcessOptions(
             quality = json.optInt("quality", 85).coerceIn(35, 100),
             maxDimension = json.optInt("maxDimension", 2048).coerceIn(320, 4096),
             targetBytes = json.optLong("targetBytes", 0L).coerceAtLeast(0L),
             format = format,
             nameTemplate = json.optString("nameTemplate", "{name}_processed_{index}").take(100),
-            stripMetadata = json.optBoolean("stripMetadata", true)
+            stripMetadata = json.optBoolean("stripMetadata", true),
+            enhancement = ImageEnhancement(
+                brightness = enhancementJson?.optInt("brightness", 0) ?: 0,
+                contrast = enhancementJson?.optInt("contrast", 0) ?: 0,
+                saturation = enhancementJson?.optInt("saturation", 0) ?: 0,
+                temperature = enhancementJson?.optInt("temperature", 0) ?: 0,
+                filter = filter,
+                sharpen = enhancementJson?.optInt("sharpen", 0) ?: 0,
+                denoise = enhancementJson?.optInt("denoise", 0) ?: 0
+            ).normalized(),
+            watermark = WatermarkOptions(
+                text = watermarkJson?.optString("text", "").orEmpty(),
+                imageUri = watermarkJson?.optString("imageUri")?.takeIf { !it.isNullOrBlank() && it != "null" },
+                opacityPercent = watermarkJson?.optInt("opacityPercent", 42) ?: 42,
+                scalePercent = watermarkJson?.optInt("scalePercent", 24) ?: 24,
+                tiled = watermarkJson?.optBoolean("tiled", false) ?: false
+            ).normalized()
         )
     }
 }

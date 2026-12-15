@@ -42,7 +42,9 @@ data class ProcessOptions(
     val targetBytes: Long = 0,
     val format: OutputFormat = OutputFormat.JPEG,
     val nameTemplate: String = "{name}_processed_{index}",
-    val stripMetadata: Boolean = true
+    val stripMetadata: Boolean = true,
+    val enhancement: ImageEnhancement = ImageEnhancement(),
+    val watermark: WatermarkOptions = WatermarkOptions()
 )
 
 data class ProcessResult(
@@ -108,9 +110,17 @@ class ImageProcessor(private val context: Context) {
             if (transformed !== oriented) oriented.recycle()
             working = transformed
 
+            val enhanced = ImageEnhancementEngine.apply(transformed, options.enhancement)
+            if (enhanced !== transformed) transformed.recycle()
+            working = enhanced
+
+            val watermarked = ImageEnhancementEngine.applyWatermark(context, enhanced, options.watermark)
+            if (watermarked !== enhanced) enhanced.recycle()
+            working = watermarked
+
             if (redactions.isNotEmpty()) {
-                val redacted = applyRedactions(transformed, redactions)
-                if (redacted !== transformed) transformed.recycle()
+                val redacted = applyRedactions(watermarked, redactions)
+                if (redacted !== watermarked) watermarked.recycle()
                 working = redacted
             }
 

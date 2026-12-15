@@ -16,6 +16,7 @@ import com.imagebatchbox.app.data.TaskEntity
 import com.imagebatchbox.app.processing.ImageProcessor
 import com.imagebatchbox.app.processing.ImageTransform
 import com.imagebatchbox.app.processing.ProcessOptions
+import com.imagebatchbox.app.processing.WatermarkOptions
 import com.imagebatchbox.app.processing.RedactionRect
 import com.imagebatchbox.core.Hashing
 import com.imagebatchbox.core.BatchResumePolicy
@@ -58,7 +59,8 @@ data class BatchUiState(
     val statusMessage: String = "正在恢复本地任务…",
     val duplicateGroups: List<List<String>> = emptyList(),
     val lastOutputUris: List<Uri> = emptyList(),
-    val isScanning: Boolean = false
+    val isScanning: Boolean = false,
+    val options: ProcessOptions = ProcessOptions()
 )
 
 class ImageBatchViewModel(application: Application) : AndroidViewModel(application) {
@@ -98,7 +100,8 @@ class ImageBatchViewModel(application: Application) : AndroidViewModel(applicati
                         images.isNotEmpty() -> "已恢复 ${images.size} 张图片及其处理设置。"
                         else -> "请选择图片开始处理。"
                     },
-                    lastOutputUris = restored.exifCheckedOutputUris.mapNotNull { runCatching { Uri.parse(it) }.getOrNull() }
+                    lastOutputUris = restored.exifCheckedOutputUris.mapNotNull { runCatching { Uri.parse(it) }.getOrNull() },
+                    options = restored.options ?: ProcessOptions()
                 )
                 if (interrupted) persistSnapshot(wasProcessing = false)
             } else {
@@ -230,6 +233,41 @@ class ImageBatchViewModel(application: Application) : AndroidViewModel(applicati
     fun transformFor(uri: Uri): ImageTransform =
         _state.value.images.firstOrNull { it.uri == uri }?.transform ?: ImageTransform()
 
+    fun updateBatchOptions(options: ProcessOptions, persist: Boolean = false) {
+        val safe = options.copy(
+            enhancement = options.enhancement.normalized(),
+            watermark = options.watermark.normalized()
+        )
+        savedOptions = safe
+        _state.value = _state.value.copy(options = safe)
+        if (persist) {
+            viewModelScope.launch {
+                runCatching { persistSnapshot(wasProcessing = _state.value.isProcessing) }
+                    .onFailure { error ->
+                        _state.value = _state.value.copy(
+                            statusMessage = "批处理参数保存失败：${error.message ?: "存储错误"}"
+                        )
+                    }
+            }
+        }
+    }
+
+    fun setWatermarkImage(uri: Uri) {
+        viewModelScope.launch {
+            val durable = withContext(Dispatchers.IO) { ensureDurableUri(uri) }
+            val next = _state.value.options.copy(
+                watermark = _state.value.options.watermark.copy(imageUri = durable.toString())
+            )
+            updateBatchOptions(next, persist = true)
+            _state.value = _state.value.copy(statusMessage = "水印图片已保存；批量导出时会叠加到新副本。")
+        }
+    }
+
+    fun clearWatermarkImage() {
+        val next = _state.value.options.copy(watermark = _state.value.options.watermark.copy(imageUri = null))
+        updateBatchOptions(next, persist = true)
+    }
+
     fun scanDuplicates() {
         val targets = _state.value.images
         if (targets.isEmpty() || _state.value.isScanning || _state.value.isProcessing) return
@@ -282,6 +320,7 @@ class ImageBatchViewModel(application: Application) : AndroidViewModel(applicati
             val retainedOutputs = if (resumeOnly) _state.value.lastOutputUris else emptyList()
             _state.value = _state.value.copy(
                 images = initialImages,
+                options = options,
                 isProcessing = true, canResume = false,
                 progressDone = 0, progressTotal = targets.size,
                 statusMessage = if (resumeOnly) "恢复未完成图片；已完成结果不会重复处理。" else "开始批量处理；逐张执行以控制内存。",
