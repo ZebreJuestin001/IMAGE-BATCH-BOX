@@ -49,19 +49,51 @@ public final class PrintLayoutSpec {
         public final double yMm;
         public final double widthMm;
         public final double heightMm;
+        public final int rotationDegrees;
 
         private Placement(int photoIndex, int copyNumber, double xMm, double yMm,
                           double widthMm, double heightMm) {
+            this(photoIndex, copyNumber, xMm, yMm, widthMm, heightMm, 0);
+        }
+
+        private Placement(int photoIndex, int copyNumber, double xMm, double yMm,
+                          double widthMm, double heightMm, int rotationDegrees) {
             this.photoIndex = photoIndex;
             this.copyNumber = copyNumber;
             this.xMm = xMm;
             this.yMm = yMm;
             this.widthMm = widthMm;
             this.heightMm = heightMm;
+            this.rotationDegrees = rotationDegrees;
         }
 
         public double rightMm() { return xMm + widthMm; }
         public double bottomMm() { return yMm + heightMm; }
+    }
+
+    /** User-editable, one-based page placement. Dimensions are the rotated bounding box. */
+    public static final class ManualPlacement {
+        public final int pageNumber;
+        public final int photoIndex;
+        public final int copyNumber;
+        public final double xMm;
+        public final double yMm;
+        public final double widthMm;
+        public final double heightMm;
+        public final int rotationDegrees;
+
+        public ManualPlacement(int pageNumber, int photoIndex, int copyNumber,
+                               double xMm, double yMm, double widthMm, double heightMm,
+                               int rotationDegrees) {
+            this.pageNumber = pageNumber;
+            this.photoIndex = photoIndex;
+            this.copyNumber = copyNumber;
+            this.xMm = xMm;
+            this.yMm = yMm;
+            this.widthMm = widthMm;
+            this.heightMm = heightMm;
+            this.rotationDegrees = rotationDegrees;
+        }
     }
 
     public static final class Page {
@@ -218,5 +250,96 @@ public final class PrintLayoutSpec {
 
         if (!current.isEmpty()) pages.add(new Page(pages.size() + 1, current));
         return new Layout(paper, marginMm, gapMm, totalCopies, pages);
+    }
+
+    /**
+     * Applies user-authored coordinates to an automatic layout. Every generated
+     * copy must appear exactly once; placements must remain inside page margins,
+     * preserve aspect ratio, stay within 50–200% scale and not overlap.
+     */
+    public static Layout manualLayout(Layout base, List<ManualPlacement> edits) {
+        if (base == null) throw new IllegalArgumentException("Base layout is required");
+        if (edits == null || edits.size() != base.totalCopies) {
+            throw new IllegalArgumentException("Every generated photo copy must have one manual placement");
+        }
+
+        java.util.Map<String, Placement> originals = new java.util.HashMap<>();
+        for (Page page : base.pages) {
+            for (Placement placement : page.placements) {
+                originals.put(placement.photoIndex + ":" + placement.copyNumber, placement);
+            }
+        }
+
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        java.util.Map<Integer, List<Placement>> byPage = new java.util.HashMap<>();
+        double left = base.marginMm;
+        double top = base.marginMm;
+        double right = base.paper.widthMm - base.marginMm;
+        double bottom = base.paper.heightMm - base.marginMm;
+
+        for (ManualPlacement edit : edits) {
+            if (edit == null) throw new IllegalArgumentException("Manual placement cannot be null");
+            String key = edit.photoIndex + ":" + edit.copyNumber;
+            Placement original = originals.get(key);
+            if (original == null || !seen.add(key)) {
+                throw new IllegalArgumentException("Manual placements contain an unknown or duplicate photo copy");
+            }
+            if (edit.pageNumber < 1 || edit.pageNumber > base.pages.size()) {
+                throw new IllegalArgumentException("Manual placement page number is outside the generated page range");
+            }
+            if (edit.rotationDegrees != 0 && edit.rotationDegrees != 90
+                    && edit.rotationDegrees != 180 && edit.rotationDegrees != 270) {
+                throw new IllegalArgumentException("Rotation must be 0, 90, 180 or 270 degrees");
+            }
+            if (!Double.isFinite(edit.xMm) || !Double.isFinite(edit.yMm)
+                    || !Double.isFinite(edit.widthMm) || !Double.isFinite(edit.heightMm)
+                    || edit.widthMm < 5.0 || edit.heightMm < 5.0) {
+                throw new IllegalArgumentException("Manual placement geometry is invalid");
+            }
+
+            boolean quarterTurn = edit.rotationDegrees == 90 || edit.rotationDegrees == 270;
+            double referenceWidth = quarterTurn ? original.heightMm : original.widthMm;
+            double referenceHeight = quarterTurn ? original.widthMm : original.heightMm;
+            double scaleX = edit.widthMm / referenceWidth;
+            double scaleY = edit.heightMm / referenceHeight;
+            if (!Double.isFinite(scaleX) || !Double.isFinite(scaleY)
+                    || scaleX < 0.5 - EPSILON || scaleX > 2.0 + EPSILON
+                    || Math.abs(scaleX - scaleY) > 0.001) {
+                throw new IllegalArgumentException("Manual photo scale must preserve aspect ratio and remain between 50% and 200%");
+            }
+            if (edit.xMm < left - EPSILON || edit.yMm < top - EPSILON
+                    || edit.xMm + edit.widthMm > right + EPSILON
+                    || edit.yMm + edit.heightMm > bottom + EPSILON) {
+                throw new IllegalArgumentException("Manual placement must stay inside the printable margins");
+            }
+
+            Placement placement = new Placement(edit.photoIndex, edit.copyNumber,
+                    edit.xMm, edit.yMm, edit.widthMm, edit.heightMm, edit.rotationDegrees);
+            byPage.computeIfAbsent(edit.pageNumber, ignored -> new ArrayList<>()).add(placement);
+        }
+
+        if (seen.size() != originals.size()) {
+            throw new IllegalArgumentException("Manual layout is missing one or more generated photo copies");
+        }
+
+        List<Page> pages = new ArrayList<>();
+        for (Page basePage : base.pages) {
+            List<Placement> pagePlacements = byPage.getOrDefault(basePage.number, Collections.emptyList());
+            for (int i = 0; i < pagePlacements.size(); i++) {
+                Placement a = pagePlacements.get(i);
+                for (int j = i + 1; j < pagePlacements.size(); j++) {
+                    Placement b = pagePlacements.get(j);
+                    boolean overlapsX = a.xMm < b.rightMm() - EPSILON
+                            && a.rightMm() > b.xMm + EPSILON;
+                    boolean overlapsY = a.yMm < b.bottomMm() - EPSILON
+                            && a.bottomMm() > b.yMm + EPSILON;
+                    if (overlapsX && overlapsY) {
+                        throw new IllegalArgumentException("Manual photos cannot overlap");
+                    }
+                }
+            }
+            pages.add(new Page(basePage.number, pagePlacements));
+        }
+        return new Layout(base.paper, base.marginMm, base.gapMm, base.totalCopies, pages);
     }
 }

@@ -223,3 +223,21 @@ CI reference: https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49
 Built commit: d7055df80f19ee558433ad5e5323bc9ed42f33c5.
 
 Workflow log confirms CORE_TESTS: 73/73 passed, all 35 static checks passed, all 25 required source/config files present, Android Debug APK assembled successfully, APK checksum recorded, complete source ZIP and build reports uploaded. The documentation-sync build also completed successfully in run 49536911775. Exact release artifact hashes are recorded in the delivered checksums manifest. No physical Android device or printer was connected; installation, PDF visual rendering and printer hardware calibration remain NOT RUN.
+
+
+## Phase 1.10 — Manual Print Layout Studio (2026-12-15)
+
+| Check | Result |
+|---|---|
+| Manual placements preserve X/Y millimetre coordinates | Pending CI |
+| 90-degree rotation swaps physical bounding dimensions | Pending CI |
+| Manual layout rejects out-of-bounds placements | Pending CI |
+| Manual layout rejects overlaps | Pending CI |
+| Missing/duplicate copy validation | Pending CI |
+| Unsupported rotation and excessive scale rejection | Pending CI |
+| Exact 200% scale accepted | Pending CI |
+| Dependency-free Java core tests | 82 expected; CI pending |
+| Project static checks | 42 expected; CI pending |
+| Android Kotlin/Compose Debug APK | Pending CI |
+| Physical Android drag/coordinate interaction | NOT RUN |
+| Real printer PDF scale and orientation QA | NOT RUN |

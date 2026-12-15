@@ -34,6 +34,7 @@ required = [
     'app/src/main/java/com/imagebatchbox/app/processing/IdPhotoStudioDialog.kt',
     'core/src/main/java/com/imagebatchbox/core/PrintLayoutSpec.java',
     'docs/CHANGELOG_PHASE1_9.md',
+    'docs/CHANGELOG_PHASE1_10.md',
     'app/src/main/java/com/imagebatchbox/app/processing/PrintLayoutEngine.kt',
     'app/src/main/java/com/imagebatchbox/app/processing/PrintLayoutDialog.kt',
     'docs/CHANGELOG_PHASE1_7.md',
@@ -50,8 +51,8 @@ checks = {
     'compileSdk 35': bool(re.search(r'compileSdk\s*=\s*35', app_gradle)),
     'minSdk 29 or newer': bool(re.search(r'minSdk\s*=\s*(2[9]|[3-9][0-9])', app_gradle)),
     'targetSdk 35': bool(re.search(r'targetSdk\s*=\s*35', app_gradle)),
-    'versionCode 10': bool(re.search(r'versionCode\s*=\s*10', app_gradle)),
-    'versionName 1.0.9-phase1.9': '1.0.9-phase1.9' in app_gradle,
+    'versionCode 11': bool(re.search(r'versionCode\s*=\s*11', app_gradle)),
+    'versionName 1.1.0-phase1.10': '1.1.0-phase1.10' in app_gradle,
     'activity-ktx declared explicitly': 'androidx.activity:activity-ktx:1.9.3' in app_gradle,
     'Android Gradle Plugin 8.7.3': '8.7.3' in root_gradle,
     'Gradle wrapper distribution 8.9': 'gradle-8.9-' in wrapper_props,
@@ -82,6 +83,13 @@ checks = {
     'print dialog supports per-photo copy controls': '此照片份数' in (root / 'app/src/main/java/com/imagebatchbox/app/processing/PrintLayoutDialog.kt').read_text(),
     'print dialog supports manual photo ordering': 'movePhoto(index, index - 1)' in (root / 'app/src/main/java/com/imagebatchbox/app/processing/PrintLayoutDialog.kt').read_text(),
     'print dialog supports custom paper dimensions': 'customWidthText' in (root / 'app/src/main/java/com/imagebatchbox/app/processing/PrintLayoutDialog.kt').read_text(),
+    'core validates manual page placements': 'manualLayout(Layout base' in (root / 'core/src/main/java/com/imagebatchbox/core/PrintLayoutSpec.java').read_text(),
+    'manual editor supports drag gestures': 'detectDragGestures' in (root / 'app/src/main/java/com/imagebatchbox/app/processing/PrintLayoutDialog.kt').read_text(),
+    'manual editor exposes millimetre coordinates': 'X 坐标 mm' in (root / 'app/src/main/java/com/imagebatchbox/app/processing/PrintLayoutDialog.kt').read_text() and 'Y 坐标 mm' in (root / 'app/src/main/java/com/imagebatchbox/app/processing/PrintLayoutDialog.kt').read_text(),
+    'manual editor exposes per-photo rotation': '旋转 90°' in (root / 'app/src/main/java/com/imagebatchbox/app/processing/PrintLayoutDialog.kt').read_text(),
+    'manual editor exposes per-photo scaling': '单张照片缩放' in (root / 'app/src/main/java/com/imagebatchbox/app/processing/PrintLayoutDialog.kt').read_text(),
+    'manual layout edits are passed to PDF export': 'manualPlacements = activeManualPlacements' in (root / 'app/src/main/java/com/imagebatchbox/app/processing/PrintLayoutDialog.kt').read_text(),
+    'PDF renderer rotates manual placements': 'canvas.rotate(rotation.toFloat()' in (root / 'app/src/main/java/com/imagebatchbox/app/processing/PrintLayoutEngine.kt').read_text(),
 
 }
 failed = [name for name, ok in checks.items() if not ok]

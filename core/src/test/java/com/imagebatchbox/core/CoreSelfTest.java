@@ -69,6 +69,15 @@ public final class CoreSelfTest {
         testPrintLetterPreset();
         testPrintFiveBySevenPreset();
         testPrintCustomPaperRejectsNonFinite();
+        testPrintManualLayoutMovesPlacements();
+        testPrintManualLayoutRotatesPlacements();
+        testPrintManualLayoutRejectsBounds();
+        testPrintManualLayoutRejectsOverlap();
+        testPrintManualLayoutRejectsMissingCopies();
+        testPrintManualLayoutRejectsDuplicates();
+        testPrintManualLayoutRejectsInvalidRotation();
+        testPrintManualLayoutRejectsExcessiveScale();
+        testPrintManualLayoutAcceptsMaximumScale();
         testPrintCopiesPackOn4x6();
         testPrintMixedPhotoSizes();
         testPrintA4Packing();
@@ -81,7 +90,7 @@ public final class CoreSelfTest {
         testPrintRejectsTooManyPlacements();
         testPrintRejectsInvalidPaperGeometry();
         testPrintLayoutDeterministic();
-        System.out.println("CORE_TESTS: " + passed + "/73 passed");
+        System.out.println("CORE_TESTS: " + passed + "/82 passed");
     }
     private static void check(boolean condition, String name) {
         if (!condition) throw new AssertionError(name);
@@ -598,6 +607,126 @@ public final class CoreSelfTest {
         try { PrintLayoutSpec.customPaper("NaN", Double.NaN, 150); }
         catch (IllegalArgumentException expected) { rejected = true; }
         check(rejected, "custom paper rejects non-finite dimensions");
+    }
+
+    private static java.util.List<PrintLayoutSpec.ManualPlacement> manualCopies(
+            PrintLayoutSpec.Layout layout) {
+        java.util.List<PrintLayoutSpec.ManualPlacement> edits = new java.util.ArrayList<>();
+        for (PrintLayoutSpec.Page page : layout.pages) {
+            for (PrintLayoutSpec.Placement p : page.placements) {
+                edits.add(new PrintLayoutSpec.ManualPlacement(page.number, p.photoIndex,
+                        p.copyNumber, p.xMm, p.yMm, p.widthMm, p.heightMm, 0));
+            }
+        }
+        return edits;
+    }
+    private static void testPrintManualLayoutMovesPlacements() {
+        PrintLayoutSpec.Layout base = PrintLayoutSpec.layout(
+                java.util.List.of(new PrintLayoutSpec.Photo("id", 35, 45, 2)), "a4", 5, 3);
+        java.util.List<PrintLayoutSpec.ManualPlacement> edits = manualCopies(base);
+        PrintLayoutSpec.ManualPlacement p = edits.get(0);
+        edits.set(0, new PrintLayoutSpec.ManualPlacement(p.pageNumber, p.photoIndex,
+                p.copyNumber, 60, 70, p.widthMm, p.heightMm, p.rotationDegrees));
+        PrintLayoutSpec.Layout result = PrintLayoutSpec.manualLayout(base, edits);
+        check(result.pages.get(0).placements.get(0).xMm == 60
+                && result.pages.get(0).placements.get(0).yMm == 70,
+                "manual layout preserves user-authored millimetre coordinates");
+    }
+    private static void testPrintManualLayoutRotatesPlacements() {
+        PrintLayoutSpec.Layout base = PrintLayoutSpec.layout(
+                java.util.List.of(new PrintLayoutSpec.Photo("id", 35, 45, 1)), "a4", 5, 3);
+        java.util.List<PrintLayoutSpec.ManualPlacement> edits = manualCopies(base);
+        PrintLayoutSpec.ManualPlacement p = edits.get(0);
+        edits.set(0, new PrintLayoutSpec.ManualPlacement(p.pageNumber, p.photoIndex,
+                p.copyNumber, p.xMm, p.yMm, p.heightMm, p.widthMm, 90));
+        PrintLayoutSpec.Placement result = PrintLayoutSpec.manualLayout(base, edits)
+                .pages.get(0).placements.get(0);
+        check(result.rotationDegrees == 90 && result.widthMm == 45 && result.heightMm == 35,
+                "manual 90 degree rotation swaps physical bounding dimensions");
+    }
+    private static void testPrintManualLayoutRejectsBounds() {
+        PrintLayoutSpec.Layout base = PrintLayoutSpec.layout(
+                java.util.List.of(new PrintLayoutSpec.Photo("id", 35, 45, 1)), "a4", 5, 3);
+        java.util.List<PrintLayoutSpec.ManualPlacement> edits = manualCopies(base);
+        PrintLayoutSpec.ManualPlacement p = edits.get(0);
+        edits.set(0, new PrintLayoutSpec.ManualPlacement(p.pageNumber, p.photoIndex,
+                p.copyNumber, 190, p.yMm, p.widthMm, p.heightMm, 0));
+        boolean rejected = false;
+        try { PrintLayoutSpec.manualLayout(base, edits); }
+        catch (IllegalArgumentException expected) { rejected = true; }
+        check(rejected, "manual layout rejects placements outside printable margins");
+    }
+    private static void testPrintManualLayoutRejectsOverlap() {
+        PrintLayoutSpec.Layout base = PrintLayoutSpec.layout(
+                java.util.List.of(new PrintLayoutSpec.Photo("id", 35, 45, 2)), "a4", 5, 3);
+        java.util.List<PrintLayoutSpec.ManualPlacement> edits = manualCopies(base);
+        PrintLayoutSpec.ManualPlacement a = edits.get(0);
+        PrintLayoutSpec.ManualPlacement b = edits.get(1);
+        edits.set(1, new PrintLayoutSpec.ManualPlacement(b.pageNumber, b.photoIndex,
+                b.copyNumber, a.xMm, a.yMm, b.widthMm, b.heightMm, 0));
+        boolean rejected = false;
+        try { PrintLayoutSpec.manualLayout(base, edits); }
+        catch (IllegalArgumentException expected) { rejected = true; }
+        check(rejected, "manual layout rejects overlapping photos");
+    }
+    private static void testPrintManualLayoutRejectsMissingCopies() {
+        PrintLayoutSpec.Layout base = PrintLayoutSpec.layout(
+                java.util.List.of(new PrintLayoutSpec.Photo("id", 35, 45, 2)), "a4", 5, 3);
+        java.util.List<PrintLayoutSpec.ManualPlacement> edits = manualCopies(base);
+        edits.remove(edits.size() - 1);
+        boolean rejected = false;
+        try { PrintLayoutSpec.manualLayout(base, edits); }
+        catch (IllegalArgumentException expected) { rejected = true; }
+        check(rejected, "manual layout rejects missing photo copies");
+    }
+    private static void testPrintManualLayoutRejectsDuplicates() {
+        PrintLayoutSpec.Layout base = PrintLayoutSpec.layout(
+                java.util.List.of(new PrintLayoutSpec.Photo("id", 35, 45, 2)), "a4", 5, 3);
+        java.util.List<PrintLayoutSpec.ManualPlacement> edits = manualCopies(base);
+        PrintLayoutSpec.ManualPlacement first = edits.get(0);
+        PrintLayoutSpec.ManualPlacement second = edits.get(1);
+        edits.set(1, new PrintLayoutSpec.ManualPlacement(second.pageNumber, first.photoIndex,
+                first.copyNumber, second.xMm, second.yMm, second.widthMm, second.heightMm, 0));
+        boolean rejected = false;
+        try { PrintLayoutSpec.manualLayout(base, edits); }
+        catch (IllegalArgumentException expected) { rejected = true; }
+        check(rejected, "manual layout rejects duplicate photo copies");
+    }
+    private static void testPrintManualLayoutRejectsInvalidRotation() {
+        PrintLayoutSpec.Layout base = PrintLayoutSpec.layout(
+                java.util.List.of(new PrintLayoutSpec.Photo("id", 35, 45, 1)), "a4", 5, 3);
+        java.util.List<PrintLayoutSpec.ManualPlacement> edits = manualCopies(base);
+        PrintLayoutSpec.ManualPlacement p = edits.get(0);
+        edits.set(0, new PrintLayoutSpec.ManualPlacement(p.pageNumber, p.photoIndex,
+                p.copyNumber, p.xMm, p.yMm, p.widthMm, p.heightMm, 45));
+        boolean rejected = false;
+        try { PrintLayoutSpec.manualLayout(base, edits); }
+        catch (IllegalArgumentException expected) { rejected = true; }
+        check(rejected, "manual layout rejects unsupported rotation angles");
+    }
+    private static void testPrintManualLayoutRejectsExcessiveScale() {
+        PrintLayoutSpec.Layout base = PrintLayoutSpec.layout(
+                java.util.List.of(new PrintLayoutSpec.Photo("id", 35, 45, 1)), "a4", 5, 3);
+        java.util.List<PrintLayoutSpec.ManualPlacement> edits = manualCopies(base);
+        PrintLayoutSpec.ManualPlacement p = edits.get(0);
+        edits.set(0, new PrintLayoutSpec.ManualPlacement(p.pageNumber, p.photoIndex,
+                p.copyNumber, p.xMm, p.yMm, 105, 135, 0));
+        boolean rejected = false;
+        try { PrintLayoutSpec.manualLayout(base, edits); }
+        catch (IllegalArgumentException expected) { rejected = true; }
+        check(rejected, "manual layout rejects scale above 200 percent");
+    }
+    private static void testPrintManualLayoutAcceptsMaximumScale() {
+        PrintLayoutSpec.Layout base = PrintLayoutSpec.layout(
+                java.util.List.of(new PrintLayoutSpec.Photo("id", 35, 45, 1)), "a4", 5, 3);
+        java.util.List<PrintLayoutSpec.ManualPlacement> edits = manualCopies(base);
+        PrintLayoutSpec.ManualPlacement p = edits.get(0);
+        edits.set(0, new PrintLayoutSpec.ManualPlacement(p.pageNumber, p.photoIndex,
+                p.copyNumber, p.xMm, p.yMm, 70, 90, 0));
+        PrintLayoutSpec.Layout result = PrintLayoutSpec.manualLayout(base, edits);
+        check(result.pages.get(0).placements.get(0).widthMm == 70
+                && result.pages.get(0).placements.get(0).heightMm == 90,
+                "manual layout accepts exact 200 percent scale");
     }
 
 }

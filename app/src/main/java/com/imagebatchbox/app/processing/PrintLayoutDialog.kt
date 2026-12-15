@@ -2,6 +2,7 @@ package com.imagebatchbox.app.processing
 
 import android.net.Uri
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,11 +33,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -79,6 +82,13 @@ fun PrintLayoutDialog(
     var gap by remember { mutableStateOf(3f) }
     var cutMarks by remember { mutableStateOf(true) }
     var baseName by remember { mutableStateOf("ID_Photo_Print") }
+    var manualBaseLayout by remember { mutableStateOf<PrintLayoutSpec.Layout?>(null) }
+    var manualPlacements by remember { mutableStateOf<List<PrintLayoutSpec.ManualPlacement>?>(null) }
+    var selectedPlacementIndex by remember { mutableStateOf(0) }
+    var currentPage by remember { mutableStateOf(1) }
+    var xText by remember { mutableStateOf("") }
+    var yText by remember { mutableStateOf("") }
+    var editMessage by remember { mutableStateOf("") }
 
     fun invalidateOutput() {
         result = null
@@ -162,8 +172,150 @@ fun PrintLayoutDialog(
     val layout = previewResult?.getOrNull()
     val layoutError = previewResult?.exceptionOrNull()?.message
         ?: paperResult.exceptionOrNull()?.message
-    val ready = layout != null && photos.isNotEmpty() && copiesValid &&
+
+    LaunchedEffect(layout) {
+        manualBaseLayout = layout
+        manualPlacements = layout?.let(::manualPlacementsFrom)
+        selectedPlacementIndex = 0
+        currentPage = 1
+        val first = manualPlacements?.firstOrNull()
+        xText = first?.xMm?.let(::formatPrintMm) ?: ""
+        yText = first?.yMm?.let(::formatPrintMm) ?: ""
+        editMessage = ""
+    }
+
+    val activeManualPlacements = if (layout != null && manualBaseLayout === layout) {
+        manualPlacements.orEmpty()
+    } else {
+        layout?.let(::manualPlacementsFrom).orEmpty()
+    }
+    val manualResult = remember(layout, activeManualPlacements) {
+        if (layout == null) null
+        else runCatching { PrintLayoutSpec.manualLayout(layout, activeManualPlacements) }
+    }
+    val displayLayout = manualResult?.getOrNull()
+    val selectedManual = activeManualPlacements.getOrNull(selectedPlacementIndex)
+    val selectedBase = if (layout != null && selectedManual != null) {
+        layout.pages.flatMap { it.placements }.firstOrNull {
+            it.photoIndex == selectedManual.photoIndex && it.copyNumber == selectedManual.copyNumber
+        }
+    } else null
+    val selectedQuarterTurn = selectedManual?.rotationDegrees == 90 ||
+        selectedManual?.rotationDegrees == 270
+    val selectedScalePercent = if (selectedManual != null && selectedBase != null) {
+        val referenceWidth = if (selectedQuarterTurn) selectedBase.heightMm else selectedBase.widthMm
+        ((selectedManual.widthMm / referenceWidth) * 100.0).toFloat().coerceIn(50f, 200f)
+    } else 100f
+    val ready = displayLayout != null && photos.isNotEmpty() && copiesValid &&
         !loading && !busy && baseName.isNotBlank()
+
+    fun updateManualPlacement(
+        index: Int,
+        replacement: PrintLayoutSpec.ManualPlacement,
+        syncCoordinates: Boolean = false
+    ) {
+        val base = layout ?: return
+        if (index !in activeManualPlacements.indices) return
+        val candidate = activeManualPlacements.toMutableList()
+        candidate[index] = replacement
+        val validation = runCatching { PrintLayoutSpec.manualLayout(base, candidate) }
+        if (validation.isSuccess) {
+            manualBaseLayout = base
+            manualPlacements = candidate
+            editMessage = ""
+            invalidateOutput()
+            if (syncCoordinates && index == selectedPlacementIndex) {
+                xText = formatPrintMm(replacement.xMm)
+                yText = formatPrintMm(replacement.yMm)
+            }
+        } else {
+            editMessage = validation.exceptionOrNull()?.message ?: "当前布局不合法"
+        }
+    }
+
+    fun moveManualPlacement(index: Int, dxMm: Double, dyMm: Double) {
+        val item = activeManualPlacements.getOrNull(index) ?: return
+        val base = layout ?: return
+        val maxX = (base.paper.widthMm - base.marginMm - item.widthMm).coerceAtLeast(base.marginMm)
+        val maxY = (base.paper.heightMm - base.marginMm - item.heightMm).coerceAtLeast(base.marginMm)
+        val x = (item.xMm + dxMm).coerceIn(base.marginMm, maxX)
+        val y = (item.yMm + dyMm).coerceIn(base.marginMm, maxY)
+        updateManualPlacement(index, PrintLayoutSpec.ManualPlacement(
+            item.pageNumber, item.photoIndex, item.copyNumber, x, y,
+            item.widthMm, item.heightMm, item.rotationDegrees
+        ), syncCoordinates = true)
+    }
+
+    fun selectManualPlacement(index: Int) {
+        val item = activeManualPlacements.getOrNull(index) ?: return
+        selectedPlacementIndex = index
+        currentPage = item.pageNumber
+        xText = formatPrintMm(item.xMm)
+        yText = formatPrintMm(item.yMm)
+        editMessage = ""
+    }
+
+    fun setSelectedCoordinates(x: Double? = null, y: Double? = null) {
+        val item = activeManualPlacements.getOrNull(selectedPlacementIndex) ?: return
+        updateManualPlacement(
+            selectedPlacementIndex,
+            PrintLayoutSpec.ManualPlacement(
+                item.pageNumber, item.photoIndex, item.copyNumber,
+                x ?: item.xMm, y ?: item.yMm,
+                item.widthMm, item.heightMm, item.rotationDegrees
+            )
+        )
+    }
+
+    fun rotateSelectedPlacement() {
+        val item = activeManualPlacements.getOrNull(selectedPlacementIndex) ?: return
+        updateManualPlacement(
+            selectedPlacementIndex,
+            PrintLayoutSpec.ManualPlacement(
+                item.pageNumber, item.photoIndex, item.copyNumber,
+                item.xMm, item.yMm, item.heightMm, item.widthMm,
+                (item.rotationDegrees + 90) % 360
+            )
+        )
+    }
+
+    fun scaleSelectedPlacement(percent: Float) {
+        val item = activeManualPlacements.getOrNull(selectedPlacementIndex) ?: return
+        val base = layout ?: return
+        val original = base.pages.flatMap { it.placements }.firstOrNull {
+            it.photoIndex == item.photoIndex && it.copyNumber == item.copyNumber
+        } ?: return
+        val quarterTurn = item.rotationDegrees == 90 || item.rotationDegrees == 270
+        val width = if (quarterTurn) original.heightMm else original.widthMm
+        val height = if (quarterTurn) original.widthMm else original.heightMm
+        val factor = percent.coerceIn(50f, 200f) / 100.0
+        updateManualPlacement(
+            selectedPlacementIndex,
+            PrintLayoutSpec.ManualPlacement(
+                item.pageNumber, item.photoIndex, item.copyNumber,
+                item.xMm, item.yMm, width * factor, height * factor, item.rotationDegrees
+            )
+        )
+    }
+
+    fun resetManualLayout() {
+        val base = layout ?: return
+        manualBaseLayout = base
+        manualPlacements = manualPlacementsFrom(base)
+        selectedPlacementIndex = 0
+        currentPage = 1
+        val first = manualPlacements?.firstOrNull()
+        xText = first?.xMm?.let(::formatPrintMm) ?: ""
+        yText = first?.yMm?.let(::formatPrintMm) ?: ""
+        editMessage = ""
+        invalidateOutput()
+    }
+
+    fun selectPage(pageNumber: Int) {
+        currentPage = pageNumber.coerceIn(1, displayLayout?.pages?.size ?: 1)
+        val firstIndex = activeManualPlacements.indexOfFirst { it.pageNumber == currentPage }
+        if (firstIndex >= 0) selectManualPlacement(firstIndex)
+    }
 
     Dialog(onDismissRequest = { if (!busy) onDismiss() }) {
         Surface(
@@ -373,21 +525,95 @@ fun PrintLayoutDialog(
                     }
                 }
 
-                Text("排版预览", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                if (layout != null) {
+                Text("专业手动排版", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                if (displayLayout != null) {
                     Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Text(
-                                "${layout.paper.label} · ${layout.pages.size} 页 · ${layout.totalCopies} 张",
+                                "${displayLayout.paper.label} · ${displayLayout.pages.size} 页 · ${displayLayout.totalCopies} 张",
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 12.sp
                             )
-                            PrintPagePreview(layout, cutMarks)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(
+                                    onClick = { selectPage(currentPage - 1) },
+                                    enabled = currentPage > 1 && !busy
+                                ) { Text("上一页") }
+                                Text(
+                                    "第 $currentPage / ${displayLayout.pages.size} 页",
+                                    modifier = Modifier.weight(1f),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    fontSize = 11.sp
+                                )
+                                TextButton(
+                                    onClick = { selectPage(currentPage + 1) },
+                                    enabled = currentPage < displayLayout.pages.size && !busy
+                                ) { Text("下一页") }
+                            }
+                            PrintPagePreview(
+                                layout = displayLayout,
+                                pageNumber = currentPage,
+                                manualPlacements = activeManualPlacements,
+                                selectedPlacementIndex = selectedPlacementIndex,
+                                cutMarks = cutMarks,
+                                onSelect = { selectManualPlacement(it) },
+                                onMove = { index, dx, dy -> moveManualPlacement(index, dx.toDouble(), dy.toDouble()) }
+                            )
                             Text(
-                                "预览显示第 1 页。照片顺序按上方列表排列；每张照片可单独设置份数。",
+                                "直接拖动纸张上的照片调整位置。选中照片后可编辑毫米坐标、旋转和独立缩放。",
                                 fontSize = 10.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            selectedManual?.let { selected ->
+                                Text(
+                                    "当前选中：照片 ${selected.photoIndex + 1} · 第 ${selected.copyNumber} 份 · ${selected.widthMm.toInt()} × ${selected.heightMm.toInt()} mm",
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 11.sp
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(
+                                        value = xText,
+                                        onValueChange = { value ->
+                                            xText = value.filter { it.isDigit() || it == '.' || it == '-' }.take(10)
+                                            xText.toDoubleOrNull()?.let { setSelectedCoordinates(x = it) }
+                                        },
+                                        label = { Text("X 坐标 mm") },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    OutlinedTextField(
+                                        value = yText,
+                                        onValueChange = { value ->
+                                            yText = value.filter { it.isDigit() || it == '.' || it == '-' }.take(10)
+                                            yText.toDoubleOrNull()?.let { setSelectedCoordinates(y = it) }
+                                        },
+                                        label = { Text("Y 坐标 mm") },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                                SliderLine(
+                                    "单张照片缩放",
+                                    selectedScalePercent,
+                                    50f..200f,
+                                    "${selectedScalePercent.roundToInt()}%"
+                                ) { scaleSelectedPlacement(it) }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(
+                                        onClick = { rotateSelectedPlacement() },
+                                        enabled = !busy
+                                    ) { Text("旋转 90°") }
+                                    OutlinedButton(
+                                        onClick = { resetManualLayout() },
+                                        enabled = !busy
+                                    ) { Text("恢复自动排版") }
+                                }
+                            }
+                            if (editMessage.isNotBlank()) {
+                                Text(editMessage, color = MaterialTheme.colorScheme.error, fontSize = 10.sp)
+                            }
                         }
                     }
                 } else if (layoutError != null) {
@@ -458,7 +684,8 @@ fun PrintLayoutDialog(
                                         marginMm = margin.toDouble(),
                                         gapMm = gap.toDouble(),
                                         cutMarks = cutMarks,
-                                        baseName = baseName
+                                        baseName = baseName,
+                                        manualPlacements = activeManualPlacements
                                     )
                                     val saved = onExport(request)
                                     result = saved
@@ -504,13 +731,59 @@ private fun SliderLine(
 }
 
 @Composable
-private fun PrintPagePreview(layout: PrintLayoutSpec.Layout, cutMarks: Boolean) {
-    Canvas(modifier = Modifier.fillMaxWidth().height(220.dp)) {
-        val pageWidth = layout.paper.widthMm.toFloat()
-        val pageHeight = layout.paper.heightMm.toFloat()
-        val scale = min(size.width / pageWidth, size.height / pageHeight)
-        val width = pageWidth * scale
-        val height = pageHeight * scale
+private fun PrintPagePreview(
+    layout: PrintLayoutSpec.Layout,
+    pageNumber: Int,
+    manualPlacements: List<PrintLayoutSpec.ManualPlacement>,
+    selectedPlacementIndex: Int,
+    cutMarks: Boolean,
+    onSelect: (Int) -> Unit,
+    onMove: (Int, Float, Float) -> Unit
+) {
+    val latestPlacements by rememberUpdatedState(manualPlacements)
+    val latestOnSelect by rememberUpdatedState(onSelect)
+    val latestOnMove by rememberUpdatedState(onMove)
+    val paperWidthMm = layout.paper.widthMm.toFloat()
+    val paperHeightMm = layout.paper.heightMm.toFloat()
+
+    Canvas(
+        modifier = Modifier.fillMaxWidth().height(220.dp).pointerInput(
+            paperWidthMm, paperHeightMm, pageNumber
+        ) {
+            var draggingIndex = -1
+            detectDragGestures(
+                onDragStart = { offset ->
+                    val scale = min(size.width / paperWidthMm, size.height / paperHeightMm)
+                    val pageWidth = paperWidthMm * scale
+                    val pageHeight = paperHeightMm * scale
+                    val left = (size.width - pageWidth) / 2f
+                    val top = (size.height - pageHeight) / 2f
+                    val xMm = (offset.x - left) / scale
+                    val yMm = (offset.y - top) / scale
+                    val entries = latestPlacements
+                    draggingIndex = entries.indices.lastOrNull { index ->
+                        val item = entries[index]
+                        item.pageNumber == pageNumber &&
+                            xMm >= item.xMm && xMm <= item.xMm + item.widthMm &&
+                            yMm >= item.yMm && yMm <= item.yMm + item.heightMm
+                    } ?: -1
+                    if (draggingIndex >= 0) latestOnSelect(draggingIndex)
+                },
+                onDragEnd = { draggingIndex = -1 },
+                onDragCancel = { draggingIndex = -1 },
+                onDrag = { change, dragAmount ->
+                    change.consume()
+                    if (draggingIndex >= 0) {
+                        val scale = min(size.width / paperWidthMm, size.height / paperHeightMm)
+                        latestOnMove(draggingIndex, dragAmount.x / scale, dragAmount.y / scale)
+                    }
+                }
+            )
+        }
+    ) {
+        val scale = min(size.width / paperWidthMm, size.height / paperHeightMm)
+        val width = paperWidthMm * scale
+        val height = paperHeightMm * scale
         val left = (size.width - width) / 2f
         val top = (size.height - height) / 2f
         drawRect(Color.White, Offset(left, top), Size(width, height))
@@ -520,25 +793,29 @@ private fun PrintPagePreview(layout: PrintLayoutSpec.Layout, cutMarks: Boolean) 
             Size(width, height),
             style = Stroke(width = 1.dp.toPx())
         )
-        layout.pages.firstOrNull()?.placements?.forEach { placement ->
+        layout.pages.getOrNull(pageNumber - 1)?.placements?.forEach { placement ->
+            val index = latestPlacements.indexOfFirst {
+                it.photoIndex == placement.photoIndex && it.copyNumber == placement.copyNumber
+            }
+            val selected = index == selectedPlacementIndex
             val x = left + placement.xMm.toFloat() * scale
             val y = top + placement.yMm.toFloat() * scale
             val photoWidth = placement.widthMm.toFloat() * scale
             val photoHeight = placement.heightMm.toFloat() * scale
             drawRect(
-                Color(0xffe7edf2),
+                if (selected) Color(0xffd9ecff) else Color(0xffe7edf2),
                 Offset(x, y),
                 Size(photoWidth, photoHeight)
             )
             drawRect(
-                Color(0xff526575),
+                if (selected) Color(0xff1565c0) else Color(0xff526575),
                 Offset(x, y),
                 Size(photoWidth, photoHeight),
-                style = Stroke(width = 0.8.dp.toPx())
+                style = Stroke(width = if (selected) 2.dp.toPx() else 0.8.dp.toPx())
             )
             if (cutMarks) {
-                val mark = 3.0f
-                val offset = 1.0f
+                val mark = 3.0f * scale
+                val offset = 1.0f * scale
                 val ink = Color(0xff25313a)
                 drawLine(ink, Offset(x - mark - offset, y), Offset(x - offset, y), 0.7.dp.toPx())
                 drawLine(ink, Offset(x, y - mark - offset), Offset(x, y - offset), 0.7.dp.toPx())
@@ -552,6 +829,26 @@ private fun PrintPagePreview(layout: PrintLayoutSpec.Layout, cutMarks: Boolean) 
         }
     }
 }
+
+private fun manualPlacementsFrom(
+    layout: PrintLayoutSpec.Layout
+): List<PrintLayoutSpec.ManualPlacement> = layout.pages.flatMap { page ->
+    page.placements.map { placement ->
+        PrintLayoutSpec.ManualPlacement(
+            page.number,
+            placement.photoIndex,
+            placement.copyNumber,
+            placement.xMm,
+            placement.yMm,
+            placement.widthMm,
+            placement.heightMm,
+            placement.rotationDegrees
+        )
+    }
+}
+
+private fun formatPrintMm(value: Double): String =
+    String.format(Locale.ROOT, "%.1f", value)
 
 private fun formatPrintBytes(bytes: Long): String = when {
     bytes < 0L -> "大小未知"

@@ -46,7 +46,8 @@ data class PrintLayoutRequest(
     val marginMm: Double,
     val gapMm: Double,
     val cutMarks: Boolean,
-    val baseName: String
+    val baseName: String,
+    val manualPlacements: List<PrintLayoutSpec.ManualPlacement>? = null
 )
 
 data class PrintLayoutResult(
@@ -148,10 +149,16 @@ object PrintLayoutEngine {
         } catch (error: IllegalArgumentException) {
             throw IOException(error.message ?: "纸张尺寸无效", error)
         }
-        return try {
+        val automatic = try {
             PrintLayoutSpec.layout(photos, paper, request.marginMm, request.gapMm)
         } catch (error: IllegalArgumentException) {
             throw IOException(error.message ?: "无法完成照片排版", error)
+        }
+        val manual = request.manualPlacements ?: return automatic
+        return try {
+            PrintLayoutSpec.manualLayout(automatic, manual)
+        } catch (error: IllegalArgumentException) {
+            throw IOException(error.message ?: "手动排版参数无效", error)
         }
     }
 
@@ -267,7 +274,27 @@ object PrintLayoutEngine {
                 val right = ((placement.xMm + placement.widthMm) * POINTS_PER_MM).toFloat()
                 val bottom = ((placement.yMm + placement.heightMm) * POINTS_PER_MM).toFloat()
                 val destination = RectF(left, top, right, bottom)
-                canvas.drawBitmap(requireNotNull(cachedBitmap), null, destination, imagePaint)
+                val rotation = placement.rotationDegrees
+                if (rotation == 0) {
+                    canvas.drawBitmap(requireNotNull(cachedBitmap), null, destination, imagePaint)
+                } else {
+                    val centerX = destination.centerX()
+                    val centerY = destination.centerY()
+                    val saveCount = canvas.save()
+                    canvas.rotate(rotation.toFloat(), centerX, centerY)
+                    val sourceFacingRect = if (rotation == 90 || rotation == 270) {
+                        RectF(
+                            centerX - destination.height() / 2f,
+                            centerY - destination.width() / 2f,
+                            centerX + destination.height() / 2f,
+                            centerY + destination.width() / 2f
+                        )
+                    } else {
+                        destination
+                    }
+                    canvas.drawBitmap(requireNotNull(cachedBitmap), null, sourceFacingRect, imagePaint)
+                    canvas.restoreToCount(saveCount)
+                }
                 if (cutMarks) drawCutMarks(canvas, destination, markPaint)
             }
         } finally {

@@ -124,3 +124,13 @@
 - The Compose UI offers a default copy count that can be applied to all selected photos, followed by per-photo overrides.
 - Manual up/down ordering changes the photo list and its copy-count list in one state update to prevent a mismatch between image and quantity.
 - PDF page size and placement coordinates continue to use the same physical-mm layout engine; PDF output is generated through the Phase 1.8 PdfDocument path.
+
+
+## Phase 1.10 — Manual Print Layout Studio
+
+- `PrintLayoutSpec.ManualPlacement` stores a one-based page number, source photo/copy identity, physical X/Y, rotated bounding-box width/height and a right-angle rotation.
+- `manualLayout` requires every auto-generated copy exactly once, rejects unknown/duplicate/missing copies, unsupported rotation, aspect-ratio distortion, scale outside 50–200%, margin overflow and same-page rectangle overlap.
+- The Compose editor starts from the deterministic auto layout. Canvas drag deltas are converted back to millimetres; every proposed edit is validated before becoming state. Coordinate entry, 90-degree rotation and individual scale use the same validator.
+- Manual page edits are passed in `PrintLayoutRequest`; the export engine reconstructs a validated `Layout` before rendering.
+- PDF rendering rotates the source bitmap around each placement centre while retaining the requested physical bounding box. Cut marks are drawn around the rotated box.
+- The automatic layout remains the reset point. Multi-select, persisted templates and cross-page drag-and-drop are not included in this phase.

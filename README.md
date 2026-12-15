@@ -1,4 +1,4 @@
-# IMAGE BATCH BOX V1.0.9 — Phase 1.9
+# IMAGE BATCH BOX V1.1.0 — Phase 1.10
 
 本仓库是 Android 本地图片批量处理箱的 Phase 1 源码项目。当前交付重点是可审查的 Kotlin/Compose 应用源码、可独立运行的 Java 核心模块和测试脚本。
 
@@ -39,6 +39,9 @@
 - Phase 1.9 增加 A5、US Letter、5×7 英寸纸张预设；自定义纸张每边支持 50–500 mm，可设置横向或纵向尺寸。
 - Phase 1.9 支持每张照片独立设置份数，并提供批量默认份数应用。
 - Phase 1.9 支持照片顺序手动上移/下移；照片顺序和各自份数同步移动。
+- Phase 1.10 新增纸张画布拖拽排版、X/Y 毫米坐标编辑、单张 90°旋转和 50%–200% 独立缩放。
+- 手动排版会逐项校验照片副本完整性、页面边距、比例、旋转角度和重叠；无效编辑不会进入 PDF。
+- PDF 渲染器使用与预览相同的手动位置、旋转角度和物理尺寸；自动排版可一键恢复。
 - 拼接时按 EXIF 方向校正，逐张采样解码；根据设备堆内存限制输出像素总量、宽度和最长边，避免同时加载全部原图。
 - 批量文件名模板：`{name}`、`{index}`、`{date}`、`{width}`、`{height}`、`{format}`、`{hash8}`。
 - Room 本地任务历史；单文件失败隔离，继续处理队列中的其他文件。
@@ -112,9 +115,9 @@ app/build/outputs/apk/debug/app-debug.apk
 
 也可以用 Android Studio 打开项目根目录，等待 Gradle Sync 完成后运行 `app` 配置。
 
-## 6. Phase 1.5–1.9 构建与验证
+## 6. Phase 1.5–1.10 构建与验证
 
-- 应用版本：`1.0.9-phase1.9`，`versionCode 10`，`minSdk 29`，`targetSdk 35`，`compileSdk 35`。
+- 应用版本：`1.1.0-phase1.10`，`versionCode 11`，`minSdk 29`，`targetSdk 35`，`compileSdk 35`。
 - 新增长图拼接工作站：支持 2–30 张图片、纵向/横向拼接、顺序调整、0–80px 间距及白/深灰/浅灰背景。
 - 拼接引擎读取 EXIF 方向与源图尺寸，先计算统一宽度/高度布局，再根据设备堆大小限制输出像素预算和最长边。
 - 图片逐张解码、校正方向并绘制到单一输出画布；不把全部原图同时载入内存。
@@ -188,6 +191,15 @@ app/build/outputs/apk/debug/app-debug.apk
 - 使用 Android PdfDocument 输出 PDF，页面尺寸按毫米换算为 PDF points；用 PdfRenderer 校验页数和页面可读性。
 - 输出目录：Download/ImageBatchBox/PrintLayouts；支持 Android Sharesheet 分享 PDF。
 - 打印时选择实际大小/100%，关闭“适合页面”自动缩放。纸张驱动、打印机不可打印边距与实际纸张尺寸仍需现场验证。
+
+### Phase 1.10 — Manual Print Layout Studio
+
+- 在纸张画布上直接拖动照片，使用毫米坐标编辑精确定位。
+- 单张照片支持 90°旋转和 50%–200% 等比例缩放。
+- 多页预览与页码切换；支持恢复自动排版。
+- 核心层校验每份照片恰好出现一次、纸张边距、缩放比例、旋转角度和照片之间无重叠。
+- PDF 输出采用相同的手动坐标与旋转，不仅改变界面预览。
+- 多选、布局模板持久化和跨页拖放留待后续增量。
 
 ## 8. 后续开发路线
 
