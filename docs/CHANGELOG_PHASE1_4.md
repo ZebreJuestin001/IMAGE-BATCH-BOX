@@ -23,7 +23,9 @@ Redaction remains after watermark compositing so a watermark cannot obscure a pr
 
 ## Validation
 
-- Dependency-free core tests: 20/20 expected after CI execution.
-- Static project/privacy checks: run by GitHub Actions.
-- Android Debug APK: run by GitHub Actions.
+- Dependency-free core tests: PASS, 20/20.
+- Project/privacy static checks: PASS.
+- Android Kotlin/Compose Debug APK: PASS in GitHub Actions.
+- APK SHA-256: `be000a70248dcb496c3298d43cf8584b400be442af1ff37cdcea209c14121d12`.
+- Source ZIP SHA-256: `fa2b078e39fc0fea8b13b0b63f68ec5825e11c7ec64e30c4059c55d5d3c38256`.
 - Physical-device visual and URI-grant testing: not yet performed.

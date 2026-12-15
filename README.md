@@ -108,7 +108,7 @@ app/build/outputs/apk/debug/app-debug.apk
 
 - Java 核心模块：20/20 通过，覆盖命名模板、SHA-256、任务状态、恢复策略、内存预算、裁剪几何、像素色调、滤镜、色温、饱和度、透明度与参数边界。
 - 项目与隐私静态检查：通过；Manifest 不声明 `INTERNET` 或 `MANAGE_EXTERNAL_STORAGE`。
-- Android Kotlin/Compose Debug APK：以 GitHub Actions 实际构建结果为准。
+- Android Kotlin/Compose Debug APK：GitHub Actions run 49426165037 构建成功；20/20 Java 核心测试通过。
 - APK 构建成功不等于真机功能验收；未执行的设备测试不标记为通过。
 
 ## 8. 后续开发路线

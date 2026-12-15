@@ -90,8 +90,16 @@ The missing `java.util.Locale` import in `MainActivity.kt` was fixed. The app ve
 | PixelMath identity / grayscale / sepia | PASS in dependency-free tests |
 | Temperature direction / saturation / brightness clamp | PASS in dependency-free tests |
 | Adjustment bounds / alpha preservation | PASS in dependency-free tests |
-| Dependency-free Java core tests | Pending CI |
-| Project/privacy static checks | Pending CI |
-| Kotlin/Compose Android build | Pending CI |
-| Debug APK and source ZIP | Pending CI |
+| Dependency-free Java core tests | PASS, 20/20 |
+| Project/privacy static checks | PASS, 13 checks plus manifest and permissions |
+| Kotlin/Compose Android build | PASS, GitHub Actions run 49426165037 |
+| Debug APK assembly | PASS, 24 MB |
+| Complete source ZIP | PASS, 109 KB, includes Gradle Wrapper |
+| APK SHA-256 | `be000a70248dcb496c3298d43cf8584b400be442af1ff37cdcea209c14121d12` |
+| Source ZIP SHA-256 | `fa2b078e39fc0fea8b13b0b63f68ec5825e11c7ec64e30c4059c55d5d3c38256` |
 | Real-device image quality / watermark URI tests | NOT RUN |
+
+
+CI reference: https://github.com/ZebreJuestin001/IMAGE-BATCH-BOX/actions/runs/49426165037
+
+Built commit: `ca529057174a794c98b2ad279f11868d425489be`.
